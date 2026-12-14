@@ -4,7 +4,7 @@ This file provides guidance to CodeBuddy Code when working in this repository.
 
 ## Repository shape
 
-This repository is the single source of truth for WorkBuddy/CodeBuddy extensions: 1 tool (`git-commitlint`) and 7 skills. Local skill directories are not edited directly; on Windows they are NTFS junctions created by `junction-skill-repository/scripts/link_skills.py`. Non-Windows fallback is a manual copy, which must be re-synced by hand.
+This repository is the single source of truth for WorkBuddy/CodeBuddy extensions: 1 tool (`git-commitlint`) and 8 skills. Local skill directories are not edited directly; on Windows they are NTFS junctions created by `junction-skill-repository/scripts/link_skills.py`. Non-Windows fallback is a manual copy, which must be re-synced by hand.
 
 `README.md` is the user-facing index; this file is the agent-facing guide. Keep both aligned when the repository shape or workflows change.
 
@@ -23,7 +23,7 @@ Two path rules are hard constraints, not preferences; read the owning `SKILL.md`
 
 `sync-model-config` scripts dot-source `sync_helpers.ps1`; `install_models_sync.ps1` writes `sync-config.json`, and the guard task reads only that config (default 3-minute S4U loop, whole-file last-write-wins). `reset-yinxiangbiji-updatedtime` is a Python CLI with `token/status/scan/apply/rollback` subcommands and CSV rollback logs under `out/`.
 
-Report skills (`ai-brief`, `business-finance-brief`, `llm-selection-report`, `taleb-mind-map`) share one pipeline: structured JSON + templates/references → a generator or metrics/chart script → self-contained single-file HTML → a check script → optional same-name-overwrite library sync. Their check scripts are the real quality gate; the commit hook only validates messages.
+Report skills (`ai-brief`, `business-finance-brief`, `llm-selection-report`, `taleb-mind-map`, `a-share-review-brief`) share one pipeline: structured JSON or a template copy + references → a generator or metrics/chart script → self-contained single-file HTML → a check script → optional same-name-overwrite library sync. Their check scripts are the real quality gate; the commit hook only validates messages.
 
 ## Commands
 
@@ -61,6 +61,7 @@ python -m unittest discover -s junction-skill-repository/tests \
 
 powershell -NoProfile -ExecutionPolicy Bypass -File sync-model-config\tests\run-tests.ps1
 python business-finance-brief/scripts/selftest.py                   # expects SELFTEST_OK
+python a-share-review-brief/scripts/selftest.py                     # check_brief fixtures, expects SELFTEST_OK
 python taleb-mind-map/tests/check_widths.py                         # structural + CSS assertions
 ```
 
@@ -84,6 +85,10 @@ python ai-brief/scripts/sync_to_library.py <html> --if-changed [--dry-run]
 python business-finance-brief/scripts/build_report.py --data <json> --dry
 python business-finance-brief/scripts/build_report.py --data <json> --mode 周报 --out-dir .
 python business-finance-brief/scripts/check_report.py <html>
+
+# A-share review brief: copy template -> edit content -> check -> sync
+python a-share-review-brief/scripts/check_brief.py "A股复盘简报 20261214.html"   # BRIEF_OK
+python a-share-review-brief/scripts/selftest.py                                  # SELFTEST_OK
 
 # LLM selection report: metrics -> charts -> HTML -> check
 python llm-selection-report/scripts/compute_metrics.py <models.json> --json-out <metrics.json>
@@ -113,6 +118,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File sync-model-config\scripts\no
 ## Workflow when changing a skill
 
 1. Edit `SKILL.md` plus the relevant assets/references/scripts; bump `version` in frontmatter (patch for wording, minor for new capability/parameter/branch, major for output/layout/invocation change).
-2. Run that skill's own check or selftest. For report skills, validate the generated HTML before delivery; `REPORT_OK` / `CHECK_OK` / `QUALITY_OK` / `SELFTEST_OK` are expected markers.
+2. Run that skill's own check or selftest. For report skills, validate the generated HTML before delivery; `REPORT_OK` / `CHECK_OK` / `QUALITY_OK` / `BRIEF_OK` / `SELFTEST_OK` are expected markers.
 3. If adding a skill, update the README count, skill table, and directory tree; create `SKILL.md` with `version: 1.0.0`, preview the junction with `--only <new-skill> --dry-run`, then commit as `feat(<skill>): ...`.
 4. Never commit generated reports or `out/`; `assets/` templates/examples are source. Never commit any `models.json` containing `apiKey`.

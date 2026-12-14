@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把本地生成的简报 HTML 同步到资料库（ai-brief / business-finance-brief 共用，修改需同步两份）。
+"""把本地生成的简报 HTML 同步到资料库（ai-brief / business-finance-brief / a-share-review-brief 共用，修改需同步三份）。
 
 同步规则（按用户要求）：
     1. 资料库中**不存在**与报告文件同名的节点 → 上传新文件；

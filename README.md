@@ -1,6 +1,6 @@
 # WorkBuddy Extensions
 
-**WorkBuddy 自研扩展集合**：1 个工具 · 7 个技能 · 0 个连接器。
+**WorkBuddy 自研扩展集合**：1 个工具 · 8 个技能 · 0 个连接器。
 
 技能源码集中在一个 Git 仓库里，用 NTFS 目录联接（Windows）接入本地 Skills 目录，再配合提交规范与机器校验，让「改技能」和「用技能」共用同一份文件：仓库是唯一真相源，本地 skills 目录只是它的入口。
 
@@ -85,6 +85,7 @@
 | 大模型选型报告 | 生成或按季度更新《大模型选型报告》：对比国产主流模型的能力、价格与适用场景，输出含能力 / 成本 / 长上下文图表、价格总表、场景卡、三层路由与来源的单文件 HTML | 跨平台 | [llm-selection-report](llm-selection-report/SKILL.md) |
 | 人工智能简报 | 生成 AI 要闻简报；四维加权评分去重后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML | 跨平台 | [ai-brief](ai-brief/SKILL.md) |
 | 商业财经简报 | 生成日报 / 周报 / 月报 / 近 N 日 / 自定义区间的商业财经简报；四维加权评分去重后保留最多 64 条，输出含中美证券市场行情图表的响应式单文件 HTML | 跨平台 | [business-finance-brief](business-finance-brief/SKILL.md) |
+| A股复盘简报 | 生成 A 股当日收盘复盘简报：结论先行 + 市场概览 / 盘面主线 / 资金面 / 技术面 / 驱动与日历 / 后市研判 / 来源与口径七章，含离线可用的 ECharts 图表与图 / 表切换、顶部吸顶章节导航和红涨绿跌配色；交付前机器校验，支持同名覆盖同步资料库 | 跨平台 | [a-share-review-brief](a-share-review-brief/SKILL.md) |
 | 塔勒布的思想地图 | 把塔勒布七部中文版著作串成一条思想链（五步收束 → 七部原著推进路线 → 七部译作观点与论据 → 全链收束）；输出单文件响应式 HTML，按需导出公众号内联版，并支持同名覆盖同步资料库 | 跨平台 | [taleb-mind-map](taleb-mind-map/SKILL.md) |
 
 > 「文档」列一律指向该扩展的说明文件：工具指向 `README.md`，技能指向 `SKILL.md`。技能的具体用法与边界以各自的 `SKILL.md` 为准，本页只做索引。
@@ -155,6 +156,7 @@
 ├── CODEBUDDY.md                        # 智能体工作指引
 ├── LICENSE
 ├── README.md
+├── a-share-review-brief/               # A股复盘简报
 ├── ai-brief/                           # 人工智能简报
 ├── business-finance-brief/             # 商业财经简报
 ├── git-commitlint/                     # 提交规范校验
