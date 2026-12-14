@@ -1,0 +1,8 @@
+# Test scratch directories
+tests/.tmp-*/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+*.swp

@@ -1,0 +1,21 @@
+# 哈希记录（sha256；路径相对项目根）
+# 用途：1.1MB 单行 base64 不适合在 diff 里人工比对，改用哈希确认「没被误改」；
+#      更换导视图 / 封面 / 图标时同步更新本文件，并在提交说明里写明换了哪张、为什么。
+# 校验：python -c "import hashlib,pathlib; p=pathlib.Path('assets/template.html'); line=max(p.read_text(encoding='utf-8').splitlines(), key=len); print(hashlib.sha256(line.encode()).hexdigest())"
+# 模板里的 <svg> 是 assets/icons/*.svg 的模板副本，base64 是 assets/covers/*.jpg 的模板副本。
+# 源素材与模板副本可能不等价（压缩/尺寸不同），本清单分别记录，不要求两两相等。
+
+9b209b0d689ed49c81737143345ba62eef635a78a5b2e5978d290391730068f5  assets/template.html#hero-map-base64-longest-line
+13b925aba16ee35400981e784c3483680c8bc90c84e166546629a9fadab001b1  assets/icons/coming.svg
+0f2e01a9d4a98f2bd05324dfb06d8b5a1d3661e27380b989109c052b8620a3e2  assets/icons/flow-1.svg
+579b907fbab8e6dc3f748d7ab250fb7e21ac9cc8dae5296046cf7a60e2a528e7  assets/icons/flow-2.svg
+8dee39fba0573b9b655747c57d77285ae2afba6c221cd8a1a0e2c82960587f5a  assets/icons/flow-3.svg
+843ba99fdc87cc85de9477d1b00085a9bbd4047565e7e8421abb6137d89549e3  assets/icons/flow-4.svg
+26a64dd4e212a597276b9fac501673794fabbfa054755977266ee657c5d66dd6  assets/icons/flow-5.svg
+aed60ccf520c431592822ffdf061ccee0e4cc5045b2d4bd472bd3bfee3c0b8c0  assets/covers/antifragile.jpg
+5d7bb7bde50b1eadf3b19c3a52b1fb13abea69fb374a003d6110a3caa0da9654  assets/covers/bed-of-procrustes.jpg
+9da2db8ce51379c8cd6bfd2f670d060ca65485a582476fb7121b939943e95f98  assets/covers/black-swan.jpg
+95db88626d440c2c476feef17a0ef71906c8d62582e01c1698c805cc5a6c4857  assets/covers/dynamic-hedging.jpg
+14d40287711c62e1cc14a69c3ce356d46db8c7daf5f4db7fb2251f88cd4d93ac  assets/covers/fat-tails.jpg
+ba7a93a0b0eaa248bb14e254834997eb91a9dfb5b3d1bf99e2346f2c52e09660  assets/covers/fooled-by-randomness.jpg
+fb0e321c976e40ec4b97fa8c8978313df2d64f8b339b1b6c47ebdc84a1a10306  assets/covers/skin-in-the-game.jpg

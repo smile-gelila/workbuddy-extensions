@@ -1,0 +1,8 @@
+#!/bin/sh
+# Provided by git-commitlint: chain to the repository's own .git/hooks/post-checkout
+set -u
+_self=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd -P) || exit 1
+_root=$(CDPATH= cd -- "$_self/.." 2>/dev/null && pwd -P) || exit 1
+. "$_root/lib/chain.sh"
+cl_chain 'post-checkout' "$0" "$@"
+exit $?

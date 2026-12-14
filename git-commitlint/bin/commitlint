@@ -1,0 +1,387 @@
+#!/bin/sh
+# =============================================================================
+# commitlint — command line tool
+#
+# Validates commit messages locally or across history in CI, and installs or
+# removes the git hooks in one step. All logic lives in lib/commitlint.sh;
+# this file only parses arguments and orchestrates.
+# =============================================================================
+set -u
+
+CL_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd -P) || exit 1
+# shellcheck source=../lib/commitlint.sh
+. "$CL_ROOT/lib/commitlint.sh"
+
+PROG='commitlint'
+HOOKS_DIR="$CL_ROOT/hooks"
+
+# die <message> [exit-code] — environment/usage errors use 2, validation stays 1
+die() {
+  _die_code=1
+  [ $# -gt 1 ] && _die_code=$2
+  printf '%s\n' "commitlint: $1" >&2
+  exit "$_die_code"
+}
+
+# Absolute path that is safe to store in git config (D:/a/b on Windows)
+abs_path() {
+  if (CDPATH= cd -- "$1" 2>/dev/null && pwd -W) >/dev/null 2>&1; then
+    (CDPATH= cd -- "$1" && pwd -W)
+  else
+    (CDPATH= cd -- "$1" && pwd -P)
+  fi
+}
+
+mktemp_file() {
+  if command -v mktemp >/dev/null 2>&1; then
+    mktemp "${TMPDIR:-/tmp}/commitlint.XXXXXX" 2>/dev/null && return 0
+  fi
+  # Fallback without mktemp: add a counter suffix so two processes starting in
+  # the same second cannot claim the same path (noclobber makes it atomic).
+  _n=0
+  while [ "$_n" -lt 100 ]; do
+    _t="${TMPDIR:-/tmp}/commitlint.$$.$(date +%s).$_n"
+    if (set -C; : >"$_t") 2>/dev/null; then
+      printf '%s' "$_t"
+      return 0
+    fi
+    _n=$((_n + 1))
+  done
+  return 1
+}
+
+usage() {
+  cat <<EOF
+commitlint $CL_VERSION — Conventional Commits validation driven by git hooks
+
+Usage:
+  commitlint <command> [options]
+
+Commands:
+  check [file|-]        validate one commit message (default: .git/COMMIT_EDITMSG)
+  range <A..B|rev>      validate a range of commits, for CI (default rev: HEAD)
+  install [--global]    install hooks: set core.hooksPath (current repository by default)
+  uninstall [--global]  uninstall the hooks
+  status                show installation status
+  config                print every rule currently in effect
+  init [--force]        write a .commitlintrc template into the current repository
+  version               print the version
+  help                  print this help
+
+Examples:
+  commitlint check -e .git/COMMIT_EDITMSG
+  echo 'feat(api): add login endpoint' | commitlint check -
+  commitlint range origin/main..HEAD
+  commitlint install --global
+
+Exit codes:
+  0 pass   1 validation failed   2 usage or environment error
+EOF
+}
+
+# -----------------------------------------------------------------------------
+# check
+# -----------------------------------------------------------------------------
+cmd_check() {
+  _file=''
+  _verbose=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -e|--edit|-f|--file)
+        _opt=$1
+        shift
+        [ $# -gt 0 ] || die "option $_opt requires a file argument" 2
+        _file=$1
+        ;;
+      -) _file='-' ;;
+      -h|--help) usage; return 0 ;;
+      --verbose|-v) _verbose=1 ;;
+      *) _file=$1 ;;
+    esac
+    shift
+  done
+
+  cl_load_config
+  [ "$_verbose" = 1 ] && CL_VERBOSE=1
+
+  if [ -z "$_file" ]; then
+    _file=$(git rev-parse --git-path COMMIT_EDITMSG 2>/dev/null) || _file=''
+    [ -n "$_file" ] || die 'current directory is not a git repository, pass the message file explicitly' 2
+  fi
+
+  if [ "$_file" = '-' ]; then
+    _tmp=$(mktemp_file) || die 'cannot create a temporary file' 2
+    cat >"$_tmp"
+    cl_validate_message_file "$_tmp"
+    _rc=$?
+    rm -f "$_tmp"
+    return $_rc
+  fi
+
+  cl_validate_message_file "$_file"
+}
+
+# -----------------------------------------------------------------------------
+# range
+# -----------------------------------------------------------------------------
+cmd_range() {
+  _range=''
+  _verbose=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) usage; return 0 ;;
+      -v|--verbose) _verbose=1 ;;
+      *) _range=$1 ;;
+    esac
+    shift
+  done
+  [ -n "$_range" ] || _range='HEAD'
+
+  cl_load_config
+  [ "$_verbose" = 1 ] && CL_VERBOSE=1
+
+  git rev-parse --git-dir >/dev/null 2>&1 || die 'current directory is not a git repository' 2
+
+  # A repository without any commit has no history to validate; do not treat
+  # the failed HEAD resolution as a usage error.
+  if ! git rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
+    printf '%s\n' 'commitlint: repository has no commits yet, nothing to check'
+    return 0
+  fi
+
+  _list=$(mktemp_file) || die 'cannot create a temporary file' 2
+  if ! git rev-list "$_range" >"$_list" 2>/dev/null; then
+    rm -f "$_list"
+    die "cannot resolve the commit range: $_range" 2
+  fi
+
+  _total=0
+  _bad=0
+  while IFS= read -r _sha; do
+    [ -n "$_sha" ] || continue
+    _total=$((_total + 1))
+    _msg=$(git log -1 --format=%B "$_sha" 2>/dev/null) || continue
+    if ! cl_validate_message_string "$_msg"; then
+      _bad=$((_bad + 1))
+      printf '%s\n' "commitlint: commit $(printf '%s' "$_sha" | cut -c1-8) failed" >&2
+    fi
+  done <"$_list"
+  rm -f "$_list"
+
+  if [ "$_bad" -gt 0 ]; then
+    printf '%s\n' "commitlint: checked $_total commits, $_bad failed" >&2
+    return 1
+  fi
+  printf '%s\n' "commitlint: checked $_total commits, all passed"
+  return 0
+}
+
+# -----------------------------------------------------------------------------
+# install / uninstall
+# -----------------------------------------------------------------------------
+
+# True when a stored core.hooksPath points at this tool's hooks directory or
+# somewhere inside it. Accepts relative/equivalent paths when they resolve.
+_hooks_path_is_ours() {
+  _p=$1
+  [ -n "$_p" ] || return 1
+  _ha=$(abs_path "$HOOKS_DIR" 2>/dev/null) || _ha=$HOOKS_DIR
+  case "$_p" in
+    "$_ha"|"$_ha"/*|"$_ha"\\*) return 0 ;;
+  esac
+  if [ -d "$_p" ]; then
+    _pa=$(abs_path "$_p" 2>/dev/null) || return 1
+    [ "$_pa" = "$_ha" ] && return 0
+  fi
+  return 1
+}
+
+cmd_install() {
+  _scope='local'
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --global|-g) _scope='global' ;;
+      --local|-l) _scope='local' ;;
+      -h|--help) usage; return 0 ;;
+      *) die "unknown option: $1" 2 ;;
+    esac
+    shift
+  done
+
+  _path=$(abs_path "$HOOKS_DIR") || die "cannot locate the hooks directory: $HOOKS_DIR" 2
+  [ -f "$HOOKS_DIR/commit-msg" ] || die "incomplete hooks directory: $HOOKS_DIR" 2
+
+  # Make the hooks executable on Unix-like systems (no effect on Windows)
+  chmod +x "$HOOKS_DIR"/* 2>/dev/null || true
+
+  if [ "$_scope" = 'global' ]; then
+    _old=$(git config --global --get core.hooksPath 2>/dev/null) || _old=''
+    # Back up a foreign value before overwriting it so uninstall can restore it.
+    if [ -n "$_old" ] && [ "$_old" != "$_path" ]; then
+      git config --global commitlint.savedHooksPath "$_old" ||
+        die 'failed to back up the previous global core.hooksPath' 2
+    fi
+    git config --global core.hooksPath "$_path" || die 'failed to write the global configuration' 2
+    _where='global (all repositories)'
+  else
+    git rev-parse --git-dir >/dev/null 2>&1 || die 'current directory is not a git repository; add --global for a global install' 2
+    _old=$(git config --local --get core.hooksPath 2>/dev/null) || _old=''
+    if [ -n "$_old" ] && [ "$_old" != "$_path" ]; then
+      git config --local commitlint.savedHooksPath "$_old" ||
+        die 'failed to back up the previous local core.hooksPath' 2
+    fi
+    git config --local core.hooksPath "$_path" || die 'failed to write the repository configuration' 2
+    _where="current repository ($(cl_repo_root))"
+  fi
+
+  printf '%s\n' "commitlint: installed (${_where})"
+  printf '%s\n' "  hooks directory: $_path"
+  if [ -n "$_old" ] && [ "$_old" != "$_path" ]; then
+    printf '%s\n' "  previous core.hooksPath: $_old (overwritten, restored by uninstall)"
+  fi
+  printf '%s\n' '  active hooks: commit-msg (validation), prepare-commit-msg (format hint), the rest chain to .git/hooks'
+  printf '%s\n' '  uninstall with: commitlint uninstall'
+  return 0
+}
+
+cmd_uninstall() {
+  _scope='local'
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --global|-g) _scope='global' ;;
+      --local|-l) _scope='local' ;;
+      -h|--help) usage; return 0 ;;
+      *) die "unknown option: $1" 2 ;;
+    esac
+    shift
+  done
+
+  if [ "$_scope" = 'global' ]; then
+    _cfg_scope='--global'
+  else
+    git rev-parse --git-dir >/dev/null 2>&1 || die 'current directory is not a git repository; add --global for a global uninstall' 2
+    _cfg_scope='--local'
+  fi
+
+  _current=$(git config "$_cfg_scope" --get core.hooksPath 2>/dev/null) || _current=''
+  if ! _hooks_path_is_ours "$_current"; then
+    printf '%s\n' "commitlint: warning: ${_cfg_scope} core.hooksPath is not this tool's hooks directory, skipped: ${_current:-(not set)}" >&2
+    return 0
+  fi
+
+  _saved=$(git config "$_cfg_scope" --get commitlint.savedHooksPath 2>/dev/null) || _saved=''
+  if [ -n "$_saved" ]; then
+    git config "$_cfg_scope" core.hooksPath "$_saved" ||
+      die 'failed to restore the previous core.hooksPath' 2
+    git config "$_cfg_scope" --unset commitlint.savedHooksPath 2>/dev/null ||
+      die 'failed to clear the saved core.hooksPath backup' 2
+    printf '%s\n' "commitlint: restored the previous core.hooksPath: $_saved"
+  else
+    git config "$_cfg_scope" --unset core.hooksPath 2>/dev/null ||
+      die 'failed to remove the configuration' 2
+    printf '%s\n' "commitlint: removed the installation (${_cfg_scope})"
+  fi
+  return 0
+}
+
+# -----------------------------------------------------------------------------
+# status / config
+# -----------------------------------------------------------------------------
+cmd_status() {
+  _want=$(abs_path "$HOOKS_DIR") || _want="$HOOKS_DIR"
+  _repo=$(cl_repo_root)
+  _l=$(git config --local --get core.hooksPath 2>/dev/null) || _l=''
+  _g=$(git config --global --get core.hooksPath 2>/dev/null) || _g=''
+
+  _mark() {
+    if [ -z "$1" ]; then
+      printf '  (not set)\n'
+    elif [ "$1" = "$_want" ]; then
+      printf '  %s  <- this tool\n' "$1"
+    else
+      printf '  %s  <- other source\n' "$1"
+    fi
+  }
+
+  printf '%s\n' "repository: ${_repo:-(not a git repository)}"
+  printf '%s\n' 'local core.hooksPath:'
+  _mark "$_l"
+  printf '%s\n' 'global core.hooksPath:'
+  _mark "$_g"
+  printf '%s\n' "this tool's hooks directory: $_want"
+  return 0
+}
+
+cmd_config() {
+  cl_load_config
+  printf '%s\n' "repository: ${CL_REPO_ROOT:-(not a git repository)}"
+  printf '%s\n' 'effective rules:'
+  printf '  %-28s %s\n' 'CL_TYPES' "$CL_TYPES"
+  printf '  %-28s %s\n' 'CL_SCOPES' "${CL_SCOPES:-(unrestricted)}"
+  printf '  %-28s %s\n' 'CL_REQUIRE_SCOPE' "$CL_REQUIRE_SCOPE"
+  printf '  %-28s %s\n' 'CL_MAX_HEADER' "$CL_MAX_HEADER"
+  printf '  %-28s %s\n' 'CL_SUBJECT_NO_PERIOD' "$CL_SUBJECT_NO_PERIOD"
+  printf '  %-28s %s\n' 'CL_SUBJECT_CASE' "$CL_SUBJECT_CASE"
+  printf '  %-28s %s\n' 'CL_BODY_BLANK_LINE' "$CL_BODY_BLANK_LINE"
+  printf '  %-28s %s\n' 'CL_REQUIRE_BREAKING_DESC' "$CL_REQUIRE_BREAKING_DESC"
+  printf '  %-28s %s\n' 'CL_ALLOW_MERGE' "$CL_ALLOW_MERGE"
+  printf '  %-28s %s\n' 'CL_ALLOW_REVERT' "$CL_ALLOW_REVERT"
+  printf '  %-28s %s\n' 'CL_ALLOW_FIXUP' "$CL_ALLOW_FIXUP"
+  printf '  %-28s %s\n' 'CL_ALLOW_INITIAL' "$CL_ALLOW_INITIAL"
+  printf '  %-28s %s\n' 'CL_ALLOW_WIP' "$CL_ALLOW_WIP"
+  printf '  %-28s %s\n' 'CL_EXTRA_PATTERN' "${CL_EXTRA_PATTERN:-(none)}"
+  printf '  %-28s %s\n' 'CL_TEMPLATE' "$CL_TEMPLATE"
+  printf '  %-28s %s\n' 'CL_CHAIN' "$CL_CHAIN"
+  printf '  %-28s %s\n' 'CL_COLOR' "$CL_COLOR"
+  printf '  %-28s %s\n' 'CL_HELP' "$CL_HELP"
+  printf '  %-28s %s\n' 'CL_VERBOSE' "$CL_VERBOSE"
+  printf '  %-28s %s\n' 'CL_ALLOW_REPO_CONFIG' "$CL_ALLOW_REPO_CONFIG"
+  printf '  %-28s %s\n' 'CL_COMMENT_CHAR' "$(cl_comment_char)"
+  return 0
+}
+
+# -----------------------------------------------------------------------------
+# init
+# -----------------------------------------------------------------------------
+cmd_init() {
+  _force=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --force|-f) _force=1 ;;
+      -h|--help) usage; return 0 ;;
+      *) die "unknown option: $1" 2 ;;
+    esac
+    shift
+  done
+
+  _root=$(cl_repo_root) || _root=''
+  [ -n "$_root" ] || _root=$(pwd -P)
+  _target="$_root/.commitlintrc"
+
+  if [ -f "$_target" ] && [ "$_force" != 1 ]; then
+    die "$_target already exists (use --force to overwrite)" 2
+  fi
+  cp "$CL_ROOT/config/commitlintrc.example" "$_target" || die "cannot write $_target" 2
+  printf '%s\n' "commitlint: wrote $_target"
+  printf '%s\n' '  edit it as needed; it takes effect on the next commit (no reinstall required)'
+  return 0
+}
+
+# -----------------------------------------------------------------------------
+# Entry point
+# -----------------------------------------------------------------------------
+_cmd=${1:-help}
+[ $# -gt 0 ] && shift
+
+case "$_cmd" in
+  check)      cmd_check "$@" ;;
+  range)      cmd_range "$@" ;;
+  install)    cmd_install "$@" ;;
+  uninstall)  cmd_uninstall "$@" ;;
+  status)     cmd_status "$@" ;;
+  config)     cmd_config "$@" ;;
+  init)       cmd_init "$@" ;;
+  version|-V|--version) printf '%s\n' "commitlint $CL_VERSION" ;;
+  help|-h|--help) usage ;;
+  *) usage; die "unknown command: $_cmd" 2 ;;
+esac

@@ -1,0 +1,42 @@
+{
+  "_note": "示例数据：只演示字段格式与渲染效果。正式使用时整份替换，url 换成当期核实过的原文链接，四维分数按 references/scoring.md 的锚点重打；示例中的四维分数（含时效性）仅作演示，不代表按锚点真实打分。",
+  "as_of": "2026-12-14",
+  "generated_at": "2026-12-14 02:30:00",
+  "max_items": 64,
+  "key_times": [
+    { "t": "12月16日", "x": "路易斯安那州公共事业委员会表决 Meta 自建 7 座燃气电厂（5.2GW）" },
+    { "t": "2027年1月8日", "x": "欧盟 AI 法案新增禁令实施指南征求意见截止" }
+  ],
+  "items": [
+    {
+      "title": "OpenAI发布GPT-6.3 Astra：原生理解音视频，可自主跑超过一天",
+      "time": "12月11日",
+      "source": "OpenAI / 路透社",
+      "category": "模型前沿",
+      "summary": "OpenAI 12月11日推出新一代旗舰模型 GPT-6.3 Astra，API 名称 gpt-6.3-astra，输入/输出定价维持每百万 token 8美元与40美元，上下文105万 token。官方称其为首个能同时直接理解动作与声音的模型，Persistent 模式可连续处理同一难题超过24小时。",
+      "value": "竞争点从单轮回答质量转向长时程自主执行，计费单位、权限设计与失败回滚都要围绕跑一天重做。",
+      "url": "https://community.openai.com/t/introducing-gpt-6-3-astra-with-stronger-coding-native-audio-and-video-understanding-and-persistent-mode/1429732",
+      "impact": 97, "attention": 96, "timeliness": 72, "heat": 95
+    },
+    {
+      "title": "阿里开源Qwen4-35B-A3B：32GB Mac可跑，4090上每秒400个token",
+      "time": "12月4日",
+      "source": "阿里云 / 快科技",
+      "category": "开源生态",
+      "summary": "阿里通义千问12月4日以 Apache 2.0 协议开源 Qwen4-35B-A3B，原生多模态、支持100万 token 上下文。社区实测单张 RTX 4090 上代码生成速度超过每秒400个 token；Q4_K_M 量化下在32GB 内存的 Mac 上驻留内存约21.9GB。",
+      "value": "开源权重把百万上下文从云端 API 拉到本地，隐私敏感与离线场景第一次有了可用选项；对云厂商，这会压低长文本 API 的溢价。",
+      "url": "https://news.mydrivers.com/1/1171/1171782.htm",
+      "impact": 78, "attention": 80, "timeliness": 52, "heat": 82
+    },
+    {
+      "title": "欧盟AI法案新增禁令生效，AI生成内容强制机器可读标识",
+      "time": "12月2日",
+      "source": "欧盟委员会 / 光明网",
+      "category": "政策监管",
+      "summary": "12月2日，欧盟《人工智能法案》两项节点生效：禁止投放可生成未经同意私密内容、儿童性虐待材料的 AI 系统；已上市生成式系统的合成内容标识过渡期结束，输出须带机器可读水印。违规最高罚款3500万欧元或全球年营业额7%。",
+      "value": "欧洲从立规进入执法，标识义务是第一条真正落到产品链路上的硬约束；对出海企业，水印与 C2PA 不再是可选项而是准入成本。",
+      "url": "https://m.gmw.cn/2026-12/04/content_1304591754.htm",
+      "impact": 88, "attention": 82, "timeliness": 45, "heat": 78
+    }
+  ]
+}

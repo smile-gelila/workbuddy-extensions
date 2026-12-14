@@ -1,0 +1,51 @@
+#!/bin/sh
+# =============================================================================
+# prepare-commit-msg hook — write the format hint into the message file before
+# the editor opens
+#
+# Only comment lines are written (prefixed with core.commentChar), so git strips
+# them on commit and the final message stays clean. Disable with CL_TEMPLATE=0.
+# =============================================================================
+set -u
+
+_self=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd -P) || exit 1
+_root=$(CDPATH= cd -- "$_self/.." 2>/dev/null && pwd -P) || exit 1
+
+. "$_root/lib/chain.sh"
+. "$_root/lib/commitlint.sh"
+
+if [ "${COMMITLINT_SKIP:-0}" = 1 ]; then
+  printf '%s\n' 'commitlint: skipped the format hint because COMMITLINT_SKIP=1' >&2
+  exit 0
+fi
+
+cl_load_config
+cl_chain 'prepare-commit-msg' "$0" "$@" || exit $?
+
+_file=${1-}
+_src=${2-}
+
+[ -n "$_file" ] && [ -f "$_file" ] || exit 0
+[ "${CL_TEMPLATE:-1}" = 1 ] || exit 0
+
+# Stay quiet for -m / --amend / merge / squash and friends
+case "$_src" in
+  message|commit|merge|squash) exit 0 ;;
+esac
+
+_cc=$(cl_comment_char)
+# Detect only our own marker line; a normal subject mentioning "commitlint"
+# must not suppress the template.
+_marker="${_cc} commitlint · commit message format:"
+grep -Fq "$_marker" "$_file" 2>/dev/null && exit 0
+
+{
+  printf '\n'
+  printf '%s\n' "${_cc} commitlint · commit message format: type(scope)!: subject"
+  printf '%s\n' "${_cc}   example: feat(auth): support SMS code login"
+  printf '%s\n' "${_cc}   allowed types: ${CL_TYPES}"
+  printf '%s\n' "${_cc}   leave one blank line between the header and the body; mark breaking changes with ! and add a BREAKING CHANGE: line"
+  printf '%s\n' "${_cc}   run git commit --no-verify to skip the check"
+} >>"$_file"
+
+exit 0
