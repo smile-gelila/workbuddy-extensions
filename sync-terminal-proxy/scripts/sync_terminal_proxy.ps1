@@ -1,11 +1,13 @@
 ﻿<#
 .SYNOPSIS
-  把 Windows 系统代理同步到 Git Bash、MSYS2、PowerShell 7 与 VS Code。
+  把 Windows 系统代理同步到 Git Bash、MSYS2、PowerShell 7、VS Code、Git 与 GitHub。
 
 .DESCRIPTION
   默认执行安装/同步：写入 Shell 同步脚本与 PowerShell 7 profile 受管代码块、
-  在 Shell 启动文件里挂接加载行，并清理 VS Code settings.json 中会覆盖系统
-  代理的 terminal.integrated.env.windows 代理键。可配合 -DryRun 预演、
+  在 Shell 启动文件里挂接加载行，清理 VS Code settings.json 中会覆盖系统
+  代理的 terminal.integrated.env.windows 代理键，并在 ~/.gitconfig 写入
+  [http] proxy 受管块、在 ~/.ssh/config 写入 github.com 的 ProxyCommand
+  受管块（通过 Git 自带的 connect.exe 走系统代理）。可配合 -DryRun 预演、
   -Status 只读检查、-Uninstall 卸载受管内容。兼容 Windows PowerShell 5.1
   与 PowerShell 7+。
 
@@ -13,14 +15,16 @@
   只读检查各目标是否已同步；全部同步退出 0，存在漂移退出 1。
 
 .PARAMETER Uninstall
-  移除受管代码块、同步脚本与 PowerShell profile 受管块；不会自动回滚
-  VS Code 已清理的代理键（可从备份目录恢复）。
+  移除受管代码块、同步脚本与 PowerShell profile 受管块，并移除 ~/.gitconfig
+  与 ~/.ssh/config 中的受管代理块；不会自动回滚 VS Code 已清理的代理键
+  （可从备份目录恢复）。
 
 .PARAMETER DryRun
   只打印将执行的动作，不写入、不备份、不删除任何文件。
 
 .PARAMETER UserHome
-  用户主目录，默认 $env:USERPROFILE。主要用于测试沙箱。
+  用户主目录，默认 $env:USERPROFILE。用于定位 ~/.bashrc、~/.gitconfig、
+  ~/.ssh/config 等；主要用于测试沙箱。
 
 .PARAMETER Msys2Root
   MSYS2 根目录，默认 C:\msys64；目录不存在时自动跳过 MSYS2。
@@ -33,11 +37,21 @@
   VS Code 用户配置目录，默认 %APPDATA%\Code\User；会同时处理其中
   settings.json 与 profiles\*\settings.json。
 
+.PARAMETER ConnectExe
+  GitHub SSH 代理使用的 connect.exe 路径，默认自动在 Git for Windows 的
+  ucrt64\bin 或 mingw64\bin 下查找。
+
 .PARAMETER SkipMsys2
   跳过 MSYS2。
 
 .PARAMETER SkipVsCode
   跳过 VS Code。
+
+.PARAMETER SkipGit
+  跳过 Git（~/.gitconfig）。
+
+.PARAMETER SkipGitHub
+  跳过 GitHub（~/.ssh/config）。
 #>
 [CmdletBinding()]
 param(
@@ -48,8 +62,11 @@ param(
     [string]$Msys2Root = '',
     [string]$PowerShellProfile = '',
     [string]$VsCodeUserDir = '',
+    [string]$ConnectExe = '',
     [switch]$SkipMsys2,
-    [switch]$SkipVsCode
+    [switch]$SkipVsCode,
+    [switch]$SkipGit,
+    [switch]$SkipGitHub
 )
 
 $ErrorActionPreference = 'Stop'
@@ -97,6 +114,9 @@ function Initialize-Paths {
     $script:Msys2Root = $Msys2Root
     $script:PowerShellProfile = $PowerShellProfile
     $script:VsCodeUserDir = $VsCodeUserDir
+    $script:GitConfigPath = Join-Path $UserHome '.gitconfig'
+    $script:SshConfigPath = Join-Path (Join-Path $UserHome '.ssh') 'config'
+    $script:ConnectExe = Find-GitConnectExe $ConnectExe
 }
 
 function Get-BackupLeaf {
@@ -168,6 +188,31 @@ function Restore-TargetText {
     Write-TextFile $Path $NewText
     $script:RemovedCount++
     Write-Host "[RESTORE] $Display"
+}
+
+# Remove a managed block during install/sync (e.g. proxy disabled or manual
+# override took over). Counts as an update so the summary stays accurate.
+function Clear-ManagedBlockOnInstall {
+    param([string]$Path, [string]$Display, [string]$Tag, [string]$Detail)
+    $old = Read-TextFile $Path
+    if ($null -eq $old -or -not (Test-ManagedBlock $old $Tag)) { return $false }
+    $new = Remove-ManagedBlock $old $Tag
+    if ([string]::IsNullOrWhiteSpace($new)) {
+        if ($DryRun) {
+            $script:ChangeCount++
+            Write-Host "[DRY-RUN] 将删除 $Display ($Detail)"
+        }
+        else {
+            Backup-ExistingFile $Path
+            [System.IO.File]::Delete($Path)
+            $script:ChangeCount++
+            Write-Host "[UPDATE] $Display ($Detail)"
+        }
+    }
+    else {
+        Set-TargetText $Path $Display $new $old $true $Detail
+    }
+    return $true
 }
 
 # ---------------------------------------------------------------------------
@@ -592,6 +637,279 @@ function Get-VsCodeStatus {
 }
 
 # ---------------------------------------------------------------------------
+# Git (~/.gitconfig)
+# ---------------------------------------------------------------------------
+
+function Install-Git {
+    if ($SkipGit) {
+        $script:SkipCount++
+        Write-Host '[SKIP] Git (已指定 -SkipGit)'
+        return
+    }
+    $path = $script:GitConfigPath
+    $display = 'Git ~/.gitconfig'
+    $old = Read-TextFile $path
+    $exists = $null -ne $old
+    $text = ''
+    if ($exists) { $text = $old }
+    $manual = @(Get-GitManualProxyOverrides $text)
+    $globalManual = @($manual | Where-Object { $_.Kind -eq 'global' })
+    $urlManual = @($manual | Where-Object { $_.Kind -eq 'url' })
+
+    if ($globalManual.Count -gt 0) {
+        if ($exists -and (Test-ManagedBlock $old 'git')) {
+            [void](Clear-ManagedBlockOnInstall $path $display 'git' '检测到手动 http.proxy，移除受管代理块')
+        }
+        else {
+            $script:UnchangedCount++
+            Write-Host "[OK] $display (保留手动代理配置)"
+        }
+        $script:WarnCount++
+        Write-Host "[WARN] Git: 检测到手动 http.proxy=$($globalManual[0].Value)，保留手动配置，不写入系统代理同步块"
+    }
+    else {
+        $expected = Get-GitConfigBlock (Get-SystemProxyInfo)
+        if ($null -eq $expected) {
+            if ($exists -and (Test-ManagedBlock $old 'git')) {
+                [void](Clear-ManagedBlockOnInstall $path $display 'git' '系统代理未启用，移除受管代理块')
+            }
+            else {
+                $script:UnchangedCount++
+                Write-Host "[OK] $display (无代理配置)"
+            }
+        }
+        else {
+            $new = Set-ManagedBlock $text 'git' $expected
+            Set-TargetText $path $display $new $old $exists
+        }
+    }
+    if ($urlManual.Count -gt 0) {
+        $keys = ($urlManual | ForEach-Object { $_.Key }) -join ', '
+        $script:WarnCount++
+        Write-Host "[WARN] Git: 检测到 URL 级代理配置 $keys，其优先级高于全局 http.proxy"
+    }
+}
+
+function Get-GitStatus {
+    if ($SkipGit) {
+        $script:SkipCount++
+        Write-Host '[SKIP] Git (已指定 -SkipGit)'
+        return
+    }
+    $old = Read-TextFile $script:GitConfigPath
+    $text = ''
+    if ($null -ne $old) { $text = $old }
+    $manual = @(Get-GitManualProxyOverrides $text)
+    $globalManual = @($manual | Where-Object { $_.Kind -eq 'global' })
+    $urlManual = @($manual | Where-Object { $_.Kind -eq 'url' })
+    $hasBlock = ($null -ne $old) -and (Test-ManagedBlock $old 'git')
+    $expected = Get-GitConfigBlock (Get-SystemProxyInfo)
+
+    if ($globalManual.Count -gt 0) {
+        if ($hasBlock) {
+            $script:DriftCount++
+            Write-Host '[DRIFT] Git: 同时存在手动 http.proxy 与受管代理块，重新同步会移除受管块'
+        }
+        else {
+            $script:SkipCount++
+            $script:WarnCount++
+            Write-Host "[WARN] Git: 检测到手动 http.proxy=$($globalManual[0].Value)，未接管（保留手动配置）"
+        }
+    }
+    elseif ($null -eq $expected) {
+        if ($hasBlock) {
+            $script:DriftCount++
+            Write-Host '[DRIFT] Git: 系统代理未启用，但 ~/.gitconfig 仍含受管代理块'
+        }
+        else {
+            $script:OkCount++
+            Write-Host '[OK] Git: 未配置代理（系统代理未启用）'
+        }
+    }
+    else {
+        if (-not $hasBlock) {
+            $script:DriftCount++
+            if ($null -eq $old) { Write-Host "[DRIFT] Git: 缺少 $($script:GitConfigPath)" }
+            else { Write-Host '[DRIFT] Git: ~/.gitconfig 缺少代理同步受管块' }
+        }
+        elseif ((Get-ManagedBlock $old 'git') -cne $expected) {
+            $script:DriftCount++
+            Write-Host '[DRIFT] Git: ~/.gitconfig 受管代理块与当前系统代理不一致'
+        }
+        else {
+            $script:OkCount++
+            Write-Host '[OK] Git: ~/.gitconfig 的 http.proxy 与系统代理一致'
+        }
+    }
+    if ($urlManual.Count -gt 0) {
+        $keys = ($urlManual | ForEach-Object { $_.Key }) -join ', '
+        $script:WarnCount++
+        Write-Host "[WARN] Git: 检测到 URL 级代理配置 $keys，其优先级高于全局 http.proxy"
+    }
+}
+
+function Uninstall-Git {
+    if ($SkipGit) {
+        $script:SkipCount++
+        Write-Host '[SKIP] Git (已指定 -SkipGit)'
+        return
+    }
+    $path = $script:GitConfigPath
+    $display = 'Git ~/.gitconfig'
+    $old = Read-TextFile $path
+    if ($null -eq $old) { $script:UnchangedCount++; return }
+    if (Test-ManagedBlock $old 'git') {
+        $new = Remove-ManagedBlock $old 'git'
+        if ([string]::IsNullOrWhiteSpace($new)) { Remove-TargetFile $path $display }
+        else { Restore-TargetText $path $display $new $old }
+    }
+    else {
+        $script:UnchangedCount++
+    }
+}
+
+# ---------------------------------------------------------------------------
+# GitHub (~/.ssh/config)
+# ---------------------------------------------------------------------------
+
+function Get-GitHubTargetBlock {
+    $info = Get-SystemProxyInfo
+    $spec = Get-GitHubSshProxySpec $info
+    if ($null -eq $spec) {
+        return [pscustomobject]@{ MissingConnect = $false; Block = $null }
+    }
+    if (-not $script:ConnectExe) {
+        return [pscustomobject]@{ MissingConnect = $true; Block = $null }
+    }
+    return [pscustomobject]@{ MissingConnect = $false; Block = (Get-GitHubSshBlock $info $script:ConnectExe) }
+}
+
+function Install-GitHub {
+    if ($SkipGitHub) {
+        $script:SkipCount++
+        Write-Host '[SKIP] GitHub (已指定 -SkipGitHub)'
+        return
+    }
+    $path = $script:SshConfigPath
+    $display = 'GitHub ~/.ssh/config'
+    $old = Read-TextFile $path
+    $exists = $null -ne $old
+    $text = ''
+    if ($exists) { $text = $old }
+    $manual = @(Get-SshGithubManualProxies $text)
+    $hasBlock = $exists -and (Test-ManagedBlock $old 'github')
+
+    if ($manual.Count -gt 0) {
+        if ($hasBlock) {
+            [void](Clear-ManagedBlockOnInstall $path $display 'github' '检测到手动 ProxyCommand，移除受管代理块')
+        }
+        else {
+            $script:UnchangedCount++
+            Write-Host "[OK] $display (保留手动代理配置)"
+        }
+        $script:WarnCount++
+        Write-Host "[WARN] GitHub: 检测到手动 $($manual[0].Key)（作用于 github.com），保留手动配置，不写入受管 ProxyCommand"
+        return
+    }
+
+    $target = Get-GitHubTargetBlock
+    if ($target.MissingConnect) {
+        $script:SkipCount++
+        Write-Host '[SKIP] GitHub (未找到 Git 自带的 connect.exe，可用 -ConnectExe 指定)'
+        return
+    }
+    if ($null -eq $target.Block) {
+        if ($hasBlock) {
+            [void](Clear-ManagedBlockOnInstall $path $display 'github' '系统代理未启用，移除受管 ProxyCommand')
+        }
+        else {
+            $script:UnchangedCount++
+            Write-Host "[OK] $display (无代理配置)"
+        }
+        return
+    }
+    $new = Set-ManagedBlock $text 'github' $target.Block
+    Set-TargetText $path $display $new $old $exists
+}
+
+function Get-GitHubStatus {
+    if ($SkipGitHub) {
+        $script:SkipCount++
+        Write-Host '[SKIP] GitHub (已指定 -SkipGitHub)'
+        return
+    }
+    $old = Read-TextFile $script:SshConfigPath
+    $text = ''
+    if ($null -ne $old) { $text = $old }
+    $manual = @(Get-SshGithubManualProxies $text)
+    $hasBlock = ($null -ne $old) -and (Test-ManagedBlock $old 'github')
+
+    if ($manual.Count -gt 0) {
+        if ($hasBlock) {
+            $script:DriftCount++
+            Write-Host '[DRIFT] GitHub: 同时存在手动 ProxyCommand 与受管块，重新同步会移除受管块'
+        }
+        else {
+            $script:SkipCount++
+            $script:WarnCount++
+            Write-Host "[WARN] GitHub: 检测到手动 $($manual[0].Key)（作用于 github.com），未接管（保留手动配置）"
+        }
+        return
+    }
+
+    $target = Get-GitHubTargetBlock
+    if ($target.MissingConnect) {
+        $script:SkipCount++
+        Write-Host '[SKIP] GitHub (未找到 Git 自带的 connect.exe，可用 -ConnectExe 指定)'
+        return
+    }
+    if ($null -eq $target.Block) {
+        if ($hasBlock) {
+            $script:DriftCount++
+            Write-Host '[DRIFT] GitHub: 系统代理未启用，但 ~/.ssh/config 仍含受管 ProxyCommand'
+        }
+        else {
+            $script:OkCount++
+            Write-Host '[OK] GitHub: 未配置 GitHub SSH 代理（系统代理未启用）'
+        }
+        return
+    }
+    if (-not $hasBlock) {
+        $script:DriftCount++
+        if ($null -eq $old) { Write-Host "[DRIFT] GitHub: 缺少 $($script:SshConfigPath)" }
+        else { Write-Host '[DRIFT] GitHub: ~/.ssh/config 缺少 GitHub SSH 代理受管块' }
+    }
+    elseif ((Get-ManagedBlock $old 'github') -cne $target.Block) {
+        $script:DriftCount++
+        Write-Host '[DRIFT] GitHub: ~/.ssh/config 受管 ProxyCommand 与当前系统代理不一致'
+    }
+    else {
+        $script:OkCount++
+        Write-Host '[OK] GitHub: ~/.ssh/config 的 github.com ProxyCommand 与系统代理一致'
+    }
+}
+
+function Uninstall-GitHub {
+    if ($SkipGitHub) {
+        $script:SkipCount++
+        Write-Host '[SKIP] GitHub (已指定 -SkipGitHub)'
+        return
+    }
+    $path = $script:SshConfigPath
+    $display = 'GitHub ~/.ssh/config'
+    $old = Read-TextFile $path
+    if ($null -eq $old) { $script:UnchangedCount++; return }
+    if (Test-ManagedBlock $old 'github') {
+        $new = Remove-ManagedBlock $old 'github'
+        if ([string]::IsNullOrWhiteSpace($new)) { Remove-TargetFile $path $display }
+        else { Restore-TargetText $path $display $new $old }
+    }
+    else {
+        $script:UnchangedCount++
+    }
+}
+
+# ---------------------------------------------------------------------------
 # Modes
 # ---------------------------------------------------------------------------
 
@@ -602,6 +920,8 @@ function Invoke-Install {
     Install-Msys2
     Install-PowerShell7
     Install-VsCode
+    Install-Git
+    Install-GitHub
     Write-Host ("完成: 更新 {0} 项，已是最新 {1} 项，跳过 {2} 项，警告 {3} 项" -f $script:ChangeCount, $script:UnchangedCount, $script:SkipCount, $script:WarnCount)
     if ($DryRun) {
         Write-Host '预演模式: 未修改任何文件'
@@ -618,6 +938,8 @@ function Invoke-Status {
     Get-Msys2Status
     Get-PowerShell7Status
     Get-VsCodeStatus
+    Get-GitStatus
+    Get-GitHubStatus
     Write-Host ("状态: {0} 项已同步，{1} 项需要同步，{2} 项跳过，{3} 项警告" -f $script:OkCount, $script:DriftCount, $script:SkipCount, $script:WarnCount)
     if ($script:DriftCount -gt 0) { return 1 }
     return 0
@@ -629,6 +951,8 @@ function Invoke-Uninstall {
     Uninstall-GitBash
     Uninstall-Msys2
     Uninstall-PowerShell7
+    Uninstall-Git
+    Uninstall-GitHub
     $script:SkipCount++
     Write-Host '[SKIP] VS Code 的代理键清理不做自动回滚；如需恢复请从备份目录手动还原'
     Write-Host ("完成: 移除/还原 {0} 项，无需改动 {1} 项，跳过 {2} 项，警告 {3} 项" -f $script:RemovedCount, $script:UnchangedCount, $script:SkipCount, $script:WarnCount)

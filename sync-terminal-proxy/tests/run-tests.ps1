@@ -55,17 +55,21 @@ function Merge-Params {
 
 function New-Sandbox {
     $root = Join-Path ([System.IO.Path]::GetTempPath()) ('sync-terminal-proxy-tests-' + [Guid]::NewGuid().ToString('N'))
+    $connectExe = Join-Path (Join-Path (Join-Path (Join-Path $root 'Program Files') 'Git') 'ucrt64\bin') 'connect.exe'
     $sandbox = [pscustomobject]@{
         Root        = $root
         Home        = Join-Path $root 'home'
         Msys2       = Join-Path $root 'msys64'
         PsProfile   = Join-Path (Join-Path (Join-Path $root 'Documents') 'PowerShell') 'profile.ps1'
         VsCode      = Join-Path (Join-Path $root 'Code') 'User'
+        ConnectExe  = $connectExe
     }
     [void](New-Item -ItemType Directory -Path $sandbox.Home -Force)
     [void](New-Item -ItemType Directory -Path (Join-Path (Join-Path $sandbox.Msys2 'etc') 'profile.d') -Force)
     [void](New-Item -ItemType Directory -Path (Split-Path $sandbox.PsProfile -Parent) -Force)
     [void](New-Item -ItemType Directory -Path $sandbox.VsCode -Force)
+    [void](New-Item -ItemType Directory -Path (Split-Path $connectExe -Parent) -Force)
+    Write-TextFile $connectExe 'stub connect.exe'
     return $sandbox
 }
 
@@ -76,6 +80,7 @@ function Get-CommonArgs {
         Msys2Root         = $Sandbox.Msys2
         PowerShellProfile = $Sandbox.PsProfile
         VsCodeUserDir     = $Sandbox.VsCode
+        ConnectExe        = $Sandbox.ConnectExe
     }
 }
 
@@ -236,7 +241,55 @@ $hpEmpty = Get-VsCodeHttpProxySetting '{"http.proxy": ""}'
 Assert-True (-not $hpEmpty.Present) '空 http.proxy 视为未显式配置'
 
 # ---------------------------------------------------------------------------
-Write-Host '--- 5. 沙箱安装 / 幂等 / 状态 / 漂移 / 卸载 / 备份 ---'
+Write-Host '--- 5. Git / GitHub 辅助逻辑 ---'
+$snapEnabled = ConvertFrom-ProxyRegistryValues 1 'http=127.0.0.1:11000;https=127.0.0.1:11001' '' ''
+$gitBlock = Get-GitConfigBlock $snapEnabled
+Assert-True ($gitBlock -like "*# >>> sync-terminal-proxy: git >>>*") 'Git 受管块含起始标记'
+Assert-True ($gitBlock.Contains("[http]`n`tproxy = http://127.0.0.1:11001")) 'Git 受管块优先使用 HTTPS 代理项'
+Assert-True (-not $gitBlock.Contains('https.proxy')) 'Git 受管块不写 Git 不识别的 https.proxy'
+Assert-True ($null -eq (Get-GitConfigBlock (ConvertFrom-ProxyRegistryValues 0 'http=127.0.0.1:11000' '' ''))) '系统代理禁用时无 Git 受管块'
+Assert-True ((Get-GitConfigBlock (ConvertFrom-ProxyRegistryValues 1 'http=127.0.0.1:11000' '' '')).Contains('proxy = http://127.0.0.1:11000')) '无 HTTPS 项时 Git 回退 HTTP 代理'
+Assert-True ((Get-GitConfigBlock (ConvertFrom-ProxyRegistryValues 1 'socks=127.0.0.1:1080' '' '')).Contains('proxy = socks5://127.0.0.1:1080')) '仅 SOCKS 时 Git 使用 socks5 URL'
+
+$manualGitText = "[core]`n`teditor = vim`n[http]`n`tproxy = http://manual:8080`n[http `"https://github.com`"]`n`tproxy = http://url-only:1`n[core]`n`tproxy = not-http`n"
+$gitOverrides = @(Get-GitManualProxyOverrides $manualGitText)
+Assert-Equal 2 $gitOverrides.Count '识别手动全局与 URL 级 http.proxy'
+Assert-Equal 'global' $gitOverrides[0].Kind '全局手动 http.proxy 类型'
+Assert-Equal 'http://manual:8080' $gitOverrides[0].Value '全局手动 http.proxy 值'
+Assert-Equal 'url' $gitOverrides[1].Kind 'URL 级手动代理类型'
+Assert-Equal 'http.https://github.com.proxy' $gitOverrides[1].Key 'URL 级手动代理键名'
+Assert-Equal 2 @(Get-GitManualProxyOverrides (Set-ManagedBlock $manualGitText 'git' $gitBlock)).Count '受管块自身不计入手动代理配置'
+$noManualGitText = "# [http]`n#`tproxy = x`n[https]`n`tproxy = ignored`n[core]`n`tproxy = x`n"
+Assert-Equal 0 @(Get-GitManualProxyOverrides $noManualGitText).Count '注释、https 节与非 http 节不算手动 http.proxy'
+
+Assert-Equal '127.0.0.1:11000' (ConvertTo-ProxyHostPort 'http://127.0.0.1:11000/') 'ConvertTo-ProxyHostPort 去除协议与路径'
+Assert-Equal '127.0.0.1:1080' (ConvertTo-ProxyHostPort 'socks5://user:pass@127.0.0.1:1080') 'ConvertTo-ProxyHostPort 去除凭据'
+Assert-Equal 'http' (Get-GitHubSshProxySpec $snapEnabled).Mode 'HTTP 代理存在时 GitHub SSH 用 HTTP 模式'
+Assert-Equal '127.0.0.1:11000' (Get-GitHubSshProxySpec $snapEnabled).HostPort 'GitHub SSH 使用 HTTP 代理地址'
+$socksInfo = ConvertFrom-ProxyRegistryValues 1 'socks=127.0.0.1:1080' '' ''
+Assert-Equal 'socks' (Get-GitHubSshProxySpec $socksInfo).Mode '仅 SOCKS 时 GitHub SSH 用 SOCKS 模式'
+Assert-True ($null -eq (Get-GitHubSshProxySpec (ConvertFrom-ProxyRegistryValues 0 'http=127.0.0.1:11000' '' ''))) '系统代理禁用时无 GitHub SSH 代理'
+$ghBlock = Get-GitHubSshBlock $snapEnabled 'C:\Program Files\Git\ucrt64\bin\connect.exe'
+Assert-True ($ghBlock.Contains('Host github.com')) 'GitHub 块含 Host github.com'
+Assert-True ($ghBlock.Contains('ProxyCommand "C:/Program Files/Git/ucrt64/bin/connect.exe" -H 127.0.0.1:11000 %h %p')) 'GitHub 块路径转正斜杠并加引号，使用 -H'
+Assert-True ((Get-GitHubSshBlock $socksInfo 'C:\connect.exe').Contains('-S 127.0.0.1:1080 %h %p')) '仅 SOCKS 时 GitHub ProxyCommand 使用 -S'
+Assert-True ($null -eq (Get-GitHubSshBlock $snapEnabled '')) '缺少 connect.exe 时不生成 GitHub 块'
+
+Assert-True (Test-SshHostPatternMatch @('github.com')) 'Host 模式精确匹配 github.com'
+Assert-True (Test-SshHostPatternMatch @('*')) 'Host * 匹配 github.com'
+Assert-True (Test-SshHostPatternMatch @('github.*')) 'Host 通配符 github.* 匹配 github.com'
+Assert-True (Test-SshHostPatternMatch @('*.github.com') 'api.github.com') 'Host 通配符 *.github.com 匹配子域'
+Assert-True (-not (Test-SshHostPatternMatch @('*', '!github.com'))) 'Host 否定模式排除 github.com'
+Assert-True (-not (Test-SshHostPatternMatch @('gitlab.com'))) 'Host gitlab.com 不匹配'
+$sshManualText = "ServerAliveInterval 6`nHost github.com`n    User git`n    # ProxyCommand `"C:/old/connect.exe`" -S 127.0.0.1:1 %h %p`nHost gitlab.com`n    ProxyCommand connect -H 127.0.0.1:7890 %h %p`n"
+Assert-Equal 0 @(Get-SshGithubManualProxies $sshManualText).Count '注释 ProxyCommand 与其他 Host 块不算手动接管'
+Assert-Equal 1 @(Get-SshGithubManualProxies "Host *`n`tProxyCommand connect -H 127.0.0.1:7890 %h %p`n").Count 'Host * 下的 ProxyCommand 视为作用于 github.com'
+$jumpProxies = @(Get-SshGithubManualProxies "Host github.com`n`tProxyJump bastion`n")
+Assert-Equal 'proxyjump' $jumpProxies[0].Key '检测 Host github.com 的 ProxyJump'
+Assert-Equal 0 @(Get-SshGithubManualProxies (Set-ManagedBlock $sshManualText 'github' $ghBlock)).Count '受管 github 块自身不计入手动 ProxyCommand'
+
+# ---------------------------------------------------------------------------
+Write-Host '--- 6. 沙箱安装 / 幂等 / 状态 / 漂移 / 卸载 / 备份 ---'
 $sb = New-Sandbox
 $argsBase = Get-CommonArgs $sb
 $sandboxCleanup = @($sb.Root)
@@ -245,6 +298,8 @@ $origBashrc = "# user bashrc`nexport KEEP_ME=1`n"
 $legacyProfile = "# Login shells`n[ -r `"`$HOME/.system-proxy.sh`" ] && . `"`$HOME/.system-proxy.sh`"`n"
 $origMsysBashrc = "# stock msys bashrc`nexport STOCK=1`n"
 $origPsProfile = "# my profile`n`$env:MY_FLAG = '1'`n"
+$origGitConfig = "[core]`n`teditor = vim`n[user]`n`tname = Test User`n"
+$origSshConfig = "ServerAliveInterval 6`n`nHost github.com`n    User git`n    # ProxyCommand `"C:/Program Files/Git/ucrt64/bin/connect.exe`" -S 127.0.0.1:11000 %h %p`nHost example.com`n    User test`n"
 $origVsSettings = @'
 {
     // keep this comment
@@ -278,6 +333,9 @@ Write-TextFile (Join-Path (Join-Path $sb.Msys2 'etc') 'bash.bashrc') $origMsysBa
 Write-TextFile $sb.PsProfile $origPsProfile
 Write-TextFile (Join-Path $sb.VsCode 'settings.json') $origVsSettings
 Write-TextFile (Join-Path $profileDir 'settings.json') $origProfileSettings
+Write-TextFile (Join-Path $sb.Home '.gitconfig') $origGitConfig
+[void](New-Item -ItemType Directory -Path (Join-Path $sb.Home '.ssh') -Force)
+Write-TextFile (Join-Path (Join-Path $sb.Home '.ssh') 'config') $origSshConfig
 
 $res = Invoke-Main $argsBase
 Assert-Equal 0 $res.Code '安装退出码 0'
@@ -301,6 +359,27 @@ $psAfter = Read-TextFile $sb.PsProfile
 Assert-True ($psAfter.Contains("# my profile") -and $psAfter.Contains("`$env:MY_FLAG = '1'") -and $psAfter.Contains('>>> sync-terminal-proxy: powershell >>>')) 'PowerShell profile 保留用户内容并追加受管块'
 Assert-True ((Get-ManagedBlock $psAfter 'powershell') -ceq (Get-ManagedBlock $psTemplate 'powershell')) 'PowerShell 受管块内容与模板一致'
 
+$liveInfo = Get-SystemProxyInfo
+$liveGitBlock = Get-GitConfigBlock $liveInfo
+$liveGhBlock = Get-GitHubSshBlock $liveInfo $sb.ConnectExe
+$gitAfter = Read-TextFile (Join-Path $sb.Home '.gitconfig')
+Assert-True ($gitAfter.StartsWith($origGitConfig)) 'Git 配置保留原有内容'
+if ($null -ne $liveGitBlock) {
+    Assert-True ((Get-ManagedBlock $gitAfter 'git') -ceq $liveGitBlock) 'Git 受管块与当前系统代理一致'
+}
+else {
+    Assert-True (-not (Test-ManagedBlock $gitAfter 'git')) '系统代理未启用时不写 Git 受管块'
+}
+$sshAfter = Read-TextFile (Join-Path (Join-Path $sb.Home '.ssh') 'config')
+Assert-True ($sshAfter.Contains('Host example.com') -and $sshAfter.Contains('# ProxyCommand')) 'SSH 配置保留原有 Host 块与注释'
+if ($null -ne $liveGhBlock) {
+    Assert-True ((Get-ManagedBlock $sshAfter 'github') -ceq $liveGhBlock) 'GitHub SSH 受管块与当前系统代理一致'
+    Assert-True ($sshAfter.Contains(($sb.ConnectExe -replace '\\', '/'))) 'GitHub ProxyCommand 使用指定 connect.exe 路径'
+}
+else {
+    Assert-True (-not (Test-ManagedBlock $sshAfter 'github')) '系统代理未启用时不写 GitHub 受管块'
+}
+
 $vsAfter = Read-TextFile (Join-Path $sb.VsCode 'settings.json')
 Assert-True (-not $vsAfter.Contains('HTTP_PROXY') -and -not $vsAfter.Contains('HTTPS_PROXY') -and -not $vsAfter.Contains('NO_PROXY')) 'VS Code 主配置代理键已清理'
 Assert-True ($vsAfter.Contains('// keep this comment') -and $vsAfter.Contains('"PATH_EXTRA": "/custom/bin"') -and $vsAfter.Contains('"files.autoSave": "afterDelay"')) 'VS Code 注释、非代理 env 与其他设置保留'
@@ -313,13 +392,19 @@ Assert-True (Test-Path -LiteralPath $backupRoot -PathType Container) '创建备�
 $backupFiles = @(Get-ChildItem -LiteralPath $backupRoot -Recurse -File)
 $hasOrigVsBackup = $false
 $hasOrigPsBackup = $false
+$hasOrigGitBackup = $false
+$hasOrigSshBackup = $false
 foreach ($bf in $backupFiles) {
     $content = [System.IO.File]::ReadAllText($bf.FullName)
     if ($content -ceq $origVsSettings) { $hasOrigVsBackup = $true }
     if ($content -ceq $origPsProfile) { $hasOrigPsBackup = $true }
+    if ($content -ceq $origGitConfig) { $hasOrigGitBackup = $true }
+    if ($content -ceq $origSshConfig) { $hasOrigSshBackup = $true }
 }
 Assert-True $hasOrigVsBackup '备份包含修改前的 VS Code settings.json'
 Assert-True $hasOrigPsBackup '备份包含修改前的 PowerShell profile'
+Assert-True $hasOrigGitBackup '备份包含修改前的 ~/.gitconfig'
+Assert-True $hasOrigSshBackup '备份包含修改前的 ~/.ssh/config'
 
 $res2 = Invoke-Main $argsBase
 Assert-Equal 0 $res2.Code '二次安装退出码 0'
@@ -329,20 +414,39 @@ $statusArgs = Merge-Params $argsBase @{ Status = $true }
 $st = Invoke-Main $statusArgs
 Assert-Equal 0 $st.Code '同步后状态检查退出码 0'
 Assert-True ($st.Text.Contains('[OK] Git Bash') -and $st.Text.Contains('[OK] MSYS2') -and $st.Text.Contains('[OK] PowerShell 7') -and $st.Text.Contains('[OK] VS Code settings.json')) '状态检查四个目标均为 OK'
+Assert-True ($st.Text.Contains('[OK] Git:') -and $st.Text.Contains('[OK] GitHub:')) '状态检查 Git 与 GitHub 均为 OK'
 Assert-True ($st.Text.Contains('[WARN]') -and $st.Text.Contains('http.proxy')) '状态检查保留显式 http.proxy 告警'
 
-# 制造漂移：VS Code 写回代理键 + Shell 脚本被改动
+# 制造漂移：VS Code 写回代理键 + Shell 脚本被改动 + Git/GitHub 受管块被改动
 $driftedSettings = $vsAfter -replace '"PATH_EXTRA": "/custom/bin"', "`"PATH_EXTRA`": `"/custom/bin`",`n        `"HTTP_PROXY`": `"http://127.0.0.1:9999`""
 Write-TextFile (Join-Path $sb.VsCode 'settings.json') $driftedSettings
 Write-TextFile (Join-Path $sb.Home '.system-proxy.sh') ($installedShell + "# drift`n")
+$gitDrift = $gitAfter
+if (Test-ManagedBlock $gitDrift 'git') {
+    $gitDrift = $gitDrift -replace '(?m)^# <<< sync-terminal-proxy: git <<<$', "# drift`n# <<< sync-terminal-proxy: git <<<"
+}
+else {
+    $gitDrift = $gitDrift + "`n# >>> sync-terminal-proxy: git >>>`n[http]`n`tproxy = http://127.0.0.1:9`n# <<< sync-terminal-proxy: git <<<`n"
+}
+Write-TextFile (Join-Path $sb.Home '.gitconfig') $gitDrift
+$sshDrift = $sshAfter
+if (Test-ManagedBlock $sshDrift 'github') {
+    $sshDrift = $sshDrift -replace '(?m)^# <<< sync-terminal-proxy: github <<<$', "# drift`n# <<< sync-terminal-proxy: github <<<"
+}
+else {
+    $sshDrift = $sshDrift + "`n# >>> sync-terminal-proxy: github >>>`nHost github.com`n`tProxyCommand connect -H 127.0.0.1:9 %h %p`n# <<< sync-terminal-proxy: github <<<`n"
+}
+Write-TextFile (Join-Path (Join-Path $sb.Home '.ssh') 'config') $sshDrift
 $stDrift = Invoke-Main $statusArgs
 Assert-Equal 1 $stDrift.Code '存在漂移时状态检查退出码 1'
 Assert-True ($stDrift.Text.Contains('[DRIFT] Git Bash') -and $stDrift.Text.Contains('[DRIFT] VS Code settings.json')) '状态检查报告漂移项'
+Assert-True ($stDrift.Text.Contains('[DRIFT] Git:') -and $stDrift.Text.Contains('[DRIFT] GitHub:')) '状态检查报告 Git / GitHub 漂移'
 
 $resFix = Invoke-Main $argsBase
 Assert-Equal 0 $resFix.Code '再次安装修复漂移退出码 0'
 $stFixed = Invoke-Main $statusArgs
 Assert-Equal 0 $stFixed.Code '修复后状态检查退出码 0'
+Assert-True ($stFixed.Text.Contains('[OK] Git:') -and $stFixed.Text.Contains('[OK] GitHub:')) '修复后 Git / GitHub 恢复 OK'
 
 $vsBeforeUninstall = Read-TextFile (Join-Path $sb.VsCode 'settings.json')
 $un = Invoke-Main (Merge-Params $argsBase @{ Uninstall = $true })
@@ -357,13 +461,15 @@ Assert-True (-not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $sb.M
 $psFinal = Read-TextFile $sb.PsProfile
 Assert-True ($psFinal.Contains('# my profile') -and $psFinal.Contains("`$env:MY_FLAG = '1'") -and -not $psFinal.Contains('sync-terminal-proxy')) '卸载移除 PowerShell 受管块并保留用户内容'
 Assert-True ((Read-TextFile (Join-Path $sb.VsCode 'settings.json')) -ceq $vsBeforeUninstall) '卸载不回滚 VS Code 设置'
+Assert-True ((Read-TextFile (Join-Path $sb.Home '.gitconfig')) -ceq $origGitConfig) '卸载移除 Git 受管块并恢复原配置'
+Assert-True ((Read-TextFile (Join-Path (Join-Path $sb.Home '.ssh') 'config')) -ceq $origSshConfig) '卸载移除 GitHub 受管块并恢复 SSH 配置'
 
 $stAfterUninstall = Invoke-Main $statusArgs
 Assert-Equal 1 $stAfterUninstall.Code '卸载后状态检查退出码 1'
 Assert-True ($stAfterUninstall.Text.Contains('[DRIFT] Git Bash') -and $stAfterUninstall.Text.Contains('[DRIFT] MSYS2') -and $stAfterUninstall.Text.Contains('[DRIFT] PowerShell 7')) '卸载后各受管目标报告漂移'
 
 # ---------------------------------------------------------------------------
-Write-Host '--- 6. 预演 / 非托管钩子 / 参数冲突 ---'
+Write-Host '--- 7. 预演 / 非托管钩子 / 手动覆写 / 参数冲突 ---'
 $sb2 = New-Sandbox
 $sandboxCleanup += $sb2.Root
 $args2 = Get-CommonArgs $sb2
@@ -373,6 +479,8 @@ $resDry = Invoke-Main (Merge-Params $args2 @{ DryRun = $true })
 Assert-Equal 0 $resDry.Code '预演安装退出码 0'
 Assert-True ($resDry.Text.Contains('[DRY-RUN]') -and $resDry.Text.Contains('预演模式')) '预演输出 [DRY-RUN]'
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $sb2.Home '.system-proxy.sh'))) '预演不创建 ~/.system-proxy.sh'
+Assert-True (-not (Test-Path -LiteralPath (Join-Path $sb2.Home '.gitconfig'))) '预演不创建 ~/.gitconfig'
+Assert-True (-not (Test-Path -LiteralPath (Join-Path (Join-Path $sb2.Home '.ssh') 'config'))) '预演不创建 ~/.ssh/config'
 Assert-Equal $drySettings (Read-TextFile (Join-Path $sb2.VsCode 'settings.json')) '预演不修改 VS Code 设置'
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $sb2.Home '.sync-terminal-proxy'))) '预演不创建备份目录'
 $stDry = Invoke-Main (Merge-Params $args2 @{ Status = $true })
@@ -390,6 +498,52 @@ Assert-Equal $unmanagedHook (Read-TextFile (Join-Path $sb3.Home '.bashrc')) '含
 $stUnmanaged = Invoke-Main (Merge-Params $args3 @{ Status = $true })
 Assert-Equal 0 $stUnmanaged.Code '非托管加载行被视为已同步'
 Assert-True ($stUnmanaged.Text.Contains('非托管')) '状态/安装提示非托管加载行'
+$unGenerated = Invoke-Main (Merge-Params $args3 @{ Uninstall = $true })
+Assert-Equal 0 $unGenerated.Code '非托管钩子沙箱卸载退出码 0'
+if ($null -ne $liveGitBlock) {
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $sb3.Home '.gitconfig'))) '卸载删除仅含受管块的 ~/.gitconfig'
+}
+if ($null -ne $liveGhBlock) {
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path (Join-Path $sb3.Home '.ssh') 'config'))) '卸载删除仅含受管块的 ~/.ssh/config'
+    Assert-True (Test-Path -LiteralPath (Join-Path $sb3.Home '.ssh') -PathType Container) '卸载保留 ~/.ssh 目录'
+}
+
+# 手动代理配置优先：全局 http.proxy 与作用于 github.com 的 ProxyCommand 不接管
+$sb5 = New-Sandbox
+$sandboxCleanup += $sb5.Root
+$args5 = Get-CommonArgs $sb5
+$manualGitConfig = "[core]`n`teditor = vim`n[http]`n`tproxy = http://manual.proxy:8888`n"
+$manualSshConfig = "Host github.com`n`tUser git`n`tProxyCommand connect -H 127.0.0.1:7777 %h %p`n"
+Write-TextFile (Join-Path $sb5.Home '.gitconfig') $manualGitConfig
+[void](New-Item -ItemType Directory -Path (Join-Path $sb5.Home '.ssh') -Force)
+Write-TextFile (Join-Path (Join-Path $sb5.Home '.ssh') 'config') $manualSshConfig
+$resManual = Invoke-Main $args5
+Assert-Equal 0 $resManual.Code '存在手动代理配置时安装退出码 0'
+Assert-True ($resManual.Text.Contains('[WARN] Git: 检测到手动 http.proxy=http://manual.proxy:8888')) 'Git 手动 http.proxy 告警'
+Assert-True ($resManual.Text.Contains('[WARN] GitHub: 检测到手动 proxycommand')) 'GitHub 手动 ProxyCommand 告警'
+Assert-True ((Read-TextFile (Join-Path $sb5.Home '.gitconfig')) -ceq $manualGitConfig) 'Git 手动配置不被改写'
+Assert-True ((Read-TextFile (Join-Path (Join-Path $sb5.Home '.ssh') 'config')) -ceq $manualSshConfig) 'GitHub 手动配置不被改写'
+$stManual = Invoke-Main (Merge-Params $args5 @{ Status = $true })
+Assert-Equal 0 $stManual.Code '手动代理配置下状态检查退出码 0'
+Assert-True ($stManual.Text.Contains('[WARN] Git: 检测到手动 http.proxy') -and $stManual.Text.Contains('[WARN] GitHub: 检测到手动 proxycommand')) '状态检查提示手动代理配置'
+$unManual = Invoke-Main (Merge-Params $args5 @{ Uninstall = $true })
+Assert-Equal 0 $unManual.Code '手动代理配置下卸载退出码 0'
+Assert-True (((Read-TextFile (Join-Path $sb5.Home '.gitconfig')) -ceq $manualGitConfig) -and ((Read-TextFile (Join-Path (Join-Path $sb5.Home '.ssh') 'config')) -ceq $manualSshConfig)) '卸载不修改手动代理配置'
+
+# URL 级手动代理只告警，不阻止全局 Git 受管块
+$sb6 = New-Sandbox
+$sandboxCleanup += $sb6.Root
+$args6 = Get-CommonArgs $sb6
+$urlGitConfig = "[http `"https://internal.example`"]`n`tproxy = http://corp.proxy:3128`n"
+Write-TextFile (Join-Path $sb6.Home '.gitconfig') $urlGitConfig
+$resUrl = Invoke-Main $args6
+Assert-Equal 0 $resUrl.Code '存在 URL 级代理配置时安装退出码 0'
+Assert-True ($resUrl.Text.Contains('[WARN] Git: 检测到 URL 级代理配置 http.https://internal.example.proxy')) 'URL 级代理配置告警'
+$urlGitAfter = Read-TextFile (Join-Path $sb6.Home '.gitconfig')
+Assert-True ($urlGitAfter.StartsWith($urlGitConfig)) 'URL 级代理配置原样保留'
+if ($null -ne $liveGitBlock) {
+    Assert-True ((Get-ManagedBlock $urlGitAfter 'git') -ceq $liveGitBlock) 'URL 级配置存在时仍写入全局 Git 受管块'
+}
 
 $conflict = Invoke-Main (Merge-Params $args2 @{ Status = $true; Uninstall = $true })
 Assert-Equal 2 $conflict.Code '-Status 与 -Uninstall 同时使用退出码 2'
@@ -405,6 +559,11 @@ Assert-Equal 0 $resSkip.Code '缺少 MSYS2 / VS Code 目录时安装成功'
 Assert-True ($resSkip.Text.Contains('[SKIP] MSYS2') -and $resSkip.Text.Contains('[SKIP] VS Code')) '缺少目录时目标被跳过'
 $stSkip = Invoke-Main (Merge-Params $args4 @{ Status = $true })
 Assert-Equal 0 $stSkip.Code '缺少可选目标时状态检查退出码 0'
+
+# -SkipGit / -SkipGitHub
+$resSkipGit = Invoke-Main (Merge-Params $args6 @{ SkipGit = $true; SkipGitHub = $true; Status = $true })
+Assert-Equal 0 $resSkipGit.Code '跳过 Git / GitHub 时状态检查退出码 0'
+Assert-True ($resSkipGit.Text.Contains('[SKIP] Git (已指定 -SkipGit)') -and $resSkipGit.Text.Contains('[SKIP] GitHub (已指定 -SkipGitHub)')) '状态检查提示跳过 Git / GitHub'
 
 # 清理临时沙箱
 foreach ($dir in $sandboxCleanup) {
