@@ -4,7 +4,7 @@ This file provides guidance to CodeBuddy Code when working in this repository.
 
 ## Repository shape
 
-This repository is the single source of truth for WorkBuddy/CodeBuddy extensions: 1 tool (`git-commitlint`) and 8 skills. Local skill directories are not edited directly; on Windows they are NTFS junctions created by `junction-skill-repository/scripts/link_skills.py`. On other platforms the same script falls back to directory symlinks; on non-NTFS volumes a manual copy must be re-synced by hand.
+This repository is the single source of truth for WorkBuddy/CodeBuddy extensions: 1 tool (`git-commitlint`) and 9 skills. Local skill directories are not edited directly; on Windows they are NTFS junctions created by `junction-skill-repository/scripts/link_skills.py`. On other platforms the same script falls back to directory symlinks; on non-NTFS volumes a manual copy must be re-synced by hand.
 
 `README.md` is the user-facing index; this file is the agent-facing guide. Keep both aligned when the repository shape or workflows change.
 
@@ -21,7 +21,7 @@ Two path rules are hard constraints, not preferences; read the owning `SKILL.md`
 
 `git-commitlint` is POSIX sh with zero runtime dependencies. Config precedence is built-in defaults → `~/.commitlintrc` → repository `.commitlintrc` → `COMMITLINT_CONFIG`. Installation writes an **absolute** `core.hooksPath` to `git-commitlint/hooks`, so re-run `install.sh` after moving the repository.
 
-`sync-model-config` scripts dot-source `sync_helpers.ps1`; `install_models_sync.ps1` writes `sync-config.json`, and the guard task reads only that config (default 3-minute S4U loop, whole-file last-write-wins). `reset-yinxiangbiji-updatedtime` is a Python CLI with `token/status/scan/apply/rollback` subcommands and CSV rollback logs under `out/`.
+`sync-model-config` scripts dot-source `sync_helpers.ps1`; `install_models_sync.ps1` writes `sync-config.json`, and the guard task reads only that config (default 3-minute S4U loop, whole-file last-write-wins). `sync-terminal-proxy` scripts dot-source `proxy_helpers.ps1`; `sync_terminal_proxy.ps1` installs `assets/system-proxy.sh` and `assets/powershell-profile.ps1` as standalone files or managed blocks (`# >>> sync-terminal-proxy: <tag> >>>`), removes hardcoded proxy keys from VS Code `terminal.integrated.env.windows` with a JSONC scanner, and backs up changed files under `%USERPROFILE%\.sync-terminal-proxy\backup\`; `-Status` exits 1 on drift, `-DryRun` and `-Status` are non-mutating, and `-Uninstall` does not roll back cleaned VS Code settings. `reset-yinxiangbiji-updatedtime` is a Python CLI with `token/status/scan/apply/rollback` subcommands and CSV rollback logs under `out/`.
 
 Report skills (`ai-brief`, `business-finance-brief`, `llm-selection-report`, `taleb-mind-map`, `a-share-review-brief`) share one pipeline: structured JSON or a template copy + references → a generator or metrics/chart script → self-contained single-file HTML → a check script → optional same-name-overwrite library sync. Their check scripts are the real quality gate; the commit hook only validates messages.
 
@@ -60,12 +60,13 @@ python -m unittest discover -s junction-skill-repository/tests \
   -p test_link_skills.py -k test_explicit_missing_repo_exits_2 -v   # one test
 
 powershell -NoProfile -ExecutionPolicy Bypass -File sync-model-config\tests\run-tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File sync-terminal-proxy\tests\run-tests.ps1
 python business-finance-brief/scripts/selftest.py                   # expects SELFTEST_OK
 python a-share-review-brief/scripts/selftest.py                     # check_brief fixtures, expects SELFTEST_OK
 python taleb-mind-map/tests/check_widths.py                         # structural + CSS assertions
 ```
 
-`sync-model-config/tests/run-tests.ps1` is a linear assertion script with no per-case selector. For a single commit-message fixture use `commitlint check -f git-commitlint/tests/cases/valid/feat.txt`. `taleb-mind-map/tests/check_widths.py` asserts the four viewport widths (390/700/800/1000); real rendering still needs a browser.
+`sync-model-config/tests/run-tests.ps1` and `sync-terminal-proxy/tests/run-tests.ps1` are linear assertion scripts with no per-case selector; `sync-terminal-proxy` tests run in temp sandboxes without touching real configs and print `ALL TESTS PASSED` / `RESULT passed=N failed=0`. For a single commit-message fixture use `commitlint check -f git-commitlint/tests/cases/valid/feat.txt`. `taleb-mind-map/tests/check_widths.py` asserts the four viewport widths (390/700/800/1000); real rendering still needs a browser.
 
 ### Skill entry points
 
@@ -107,9 +108,22 @@ python reset-yinxiangbiji-updatedtime/scripts/notes_time.py status
 python reset-yinxiangbiji-updatedtime/scripts/notes_time.py scan
 python reset-yinxiangbiji-updatedtime/scripts/notes_time.py apply --min-delta-days 1
 python reset-yinxiangbiji-updatedtime/scripts/notes_time.py rollback --log <csv> [--apply]
+
+# Terminal proxy sync: preview -> install -> status -> uninstall
+powershell -NoProfile -ExecutionPolicy Bypass -File sync-terminal-proxy\scripts\sync_terminal_proxy.ps1 -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File sync-terminal-proxy\scripts\sync_terminal_proxy.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File sync-terminal-proxy\scripts\sync_terminal_proxy.ps1 -Status
+powershell -NoProfile -ExecutionPolicy Bypass -File sync-terminal-proxy\scripts\sync_terminal_proxy.ps1 -Uninstall
 ```
 
 Windows/PowerShell skills use backslash script paths in their own docs; Git Bash equivalents work with forward slashes. Only `reset-yinxiangbiji-updatedtime` needs third-party Python packages (`evernote3`, `thrift`); the other Python scripts are standard-library only.
+
+For `sync-terminal-proxy`, read `sync-terminal-proxy/SKILL.md` before install/uninstall: they rewrite shell startup files, the PowerShell 7 profile and VS Code settings (changed files are backed up under `%USERPROFILE%\.sync-terminal-proxy\backup\`). Non-mutating checks:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File sync-terminal-proxy\scripts\sync_terminal_proxy.ps1 -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File sync-terminal-proxy\scripts\sync_terminal_proxy.ps1 -Status
+```
 
 For `sync-model-config`, read `sync-model-config/SKILL.md` before running install/uninstall: they create/delete symlinks and a scheduled task. Non-mutating checks:
 

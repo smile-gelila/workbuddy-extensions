@@ -1,6 +1,6 @@
 # WorkBuddy Extensions
 
-**WorkBuddy 自研扩展集合**：1 个工具 · 8 个技能 · 0 个连接器。
+**WorkBuddy 自研扩展集合**：1 个工具 · 9 个技能 · 0 个连接器。
 
 技能源码集中在一个 Git 仓库里：Windows 上用 NTFS 目录联接（Junction）接入本地 skills 目录，其它平台自动改用目录符号链接；再配合提交规范与机器校验，让「改技能」和「用技能」共用同一份文件——仓库是唯一真相源，本地 skills 目录只是它的入口。
 
@@ -20,6 +20,7 @@
 | 提交规范校验 | POSIX sh + Git（Git Bash / WSL / MSYS 任选），零依赖，不需要 Node.js |
 | 联接技能仓库 | Windows + NTFS（使用目录联接 Junction） |
 | 同步模型配置 | Windows + PowerShell + 计划任务（注册 S4U 任务需管理员权限） |
+| 同步终端代理 | Windows + PowerShell 5.1+；Git Bash / MSYS2 / PowerShell 7 / VS Code 按需存在，缺哪个自动跳过 |
 | 报告与数据脚本 | Python 3；第三方依赖见各 `SKILL.md`，目前只有 `reset-yinxiangbiji-updatedtime` 需要（`evernote3`、`thrift`） |
 
 ## 路径约定
@@ -75,6 +76,7 @@
 | --- | --- | --- | --- |
 | 联接技能仓库 | 用 NTFS Junction 把仓库技能目录挂到本地 skills 目录，实现单一真相源；支持只挂指定技能、预演、强制覆盖、`junction_disabled: true` 禁用单个技能、自动清理失效链接与逐项校验 | Windows（非 Windows 回退符号链接） | [junction-skill-repository](junction-skill-repository/SKILL.md) |
 | 同步模型配置 | 把 WorkBuddy / CodeBuddy 的 `models.json` 归一成云盘里的实体文件 `wordbuddy-models.json`，两端路径建符号链接，配计划任务做断链与结构自愈（每 3 分钟一轮、S4U 无窗口） | Windows | [sync-model-config](sync-model-config/SKILL.md) |
+| 同步终端代理 | 把 Windows 系统代理同步到 Git Bash、MSYS2、PowerShell 7 与 VS Code：各 Shell / `pwsh` 启动时读取注册表并导出代理变量，子会话自动刷新、关闭代理时清理旧值；清理 VS Code 集成终端里硬编码的陈旧代理键，支持预演、状态检查、卸载与备份 | Windows | [sync-terminal-proxy](sync-terminal-proxy/SKILL.md) |
 
 **数据修正**
 
@@ -172,6 +174,7 @@
 ├── llm-selection-report/               # 大模型选型报告
 ├── reset-yinxiangbiji-updatedtime/     # 重置印象笔记更新时间
 ├── sync-model-config/                  # 同步模型配置
+├── sync-terminal-proxy/                # 同步终端代理
 └── taleb-mind-map/                     # 塔勒布的思想地图
 ```
 
