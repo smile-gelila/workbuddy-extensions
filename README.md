@@ -35,8 +35,9 @@
    - 「把仓库里的技能全部 Junction 到本地 skills，先预演一遍」
    - 「只联接 business-finance-brief 和 taleb-mind-map」
    - 「把仓库里的技能全部挂上去，顺便清理失效链接」
+   - 「这个技能的 SKILL.md 写了 junction_disabled: true，重新同步把它的链接去掉」
 
-   不适用 Junction 时（非 Windows，或本地 skills 不在 NTFS 卷上），退化为把目录**复制**到 `%USERPROFILE%\.workbuddy\skills`（CodeBuddy 为 `%USERPROFILE%\.codebuddy\skills`）。复制会让仓库与本地各存一份，改动需手动同步，只作兜底。
+   非 Windows 平台由脚本自动改用目录符号链接。若本地 skills 所在卷不是 NTFS（Junction 不可用），只能把目录**复制**到 `%USERPROFILE%\.workbuddy\skills`（CodeBuddy 为 `%USERPROFILE%\.codebuddy\skills`）：复制会让仓库与本地各存一份，改动需手动同步，只作兜底。
 
 2. **启用提交规范校验**——在仓库根目录执行一次：
 

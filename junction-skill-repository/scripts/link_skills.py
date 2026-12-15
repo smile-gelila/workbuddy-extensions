@@ -35,7 +35,7 @@ IS_WIN = sys.platform == "win32"
 FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 REPO_FOLDER_NAME = "workbuddy-extensions"
 REPO_ENV_VARS = ("WORKBUDDY_SKILLS_REPO", "WORKBUDDY_EXTENSIONS_REPO")
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 
 
 # ---------------------------------------------------------------- 路径与链接
@@ -69,8 +69,11 @@ def resolve_repo(explicit: str | None) -> Path:
     """
     if explicit:
         p = Path(explicit).expanduser()
-        if not p.is_dir():
+        if not p.exists():
             print(f"[错误] 指定的仓库目录不存在：{p}", file=sys.stderr)
+            sys.exit(2)
+        if not p.is_dir():
+            print(f"[错误] 指定的仓库路径不是目录：{p}", file=sys.stderr)
             sys.exit(2)
         if not (p / ".git").is_dir():
             print(f"[警告] {p} 下没有 .git 子文件夹，可能不是仓库根目录；仍按指定路径使用。")
@@ -81,12 +84,12 @@ def resolve_repo(explicit: str | None) -> Path:
         if not val:
             continue
         p = Path(val).expanduser()
-        # 与 --repo / 固定两处定位一致：目录名须含 workbuddy-extensions 且直接有 .git 子文件夹。
+        # 与固定两处定位一致：目录名必须就是 workbuddy-extensions（不认变体），且直接有 .git 子文件夹。
         if not p.is_dir():
             print(f"[警告] 环境变量 {var} 指向的路径不是目录，已忽略：{p}")
             continue
-        if REPO_FOLDER_NAME not in p.name:
-            print(f"[警告] 环境变量 {var} 指向的目录名不含 {REPO_FOLDER_NAME}，已忽略：{p}")
+        if p.name.lower() != REPO_FOLDER_NAME.lower():
+            print(f"[警告] 环境变量 {var} 指向的目录名不是 {REPO_FOLDER_NAME}，已忽略：{p}")
             continue
         if not (p / ".git").is_dir():
             print(f"[警告] 环境变量 {var} 指向的目录缺少 .git 子文件夹，已忽略：{p}")
@@ -103,8 +106,10 @@ def resolve_repo(explicit: str | None) -> Path:
         if repo:
             return repo
         candidate = parent / REPO_FOLDER_NAME
-        if not candidate.is_dir():
+        if not candidate.exists():
             checked.append(f"{candidate}（不存在）")
+        elif not candidate.is_dir():
+            checked.append(f"{candidate}（不是目录）")
         elif (candidate / ".git").exists():
             checked.append(f"{candidate}（.git 是文件不是子文件夹，worktree 不识别）")
         else:
@@ -165,7 +170,9 @@ def same_path(a: Path, b: Path) -> bool:
 
 
 def is_under(path: Path, parent: Path) -> bool:
-    return norm(path).startswith(norm(parent) + os.sep)
+    """path 是否位于 parent 之内（含 parent 自身，例如链接直接指向仓库根目录）。"""
+    target, base = norm(path), norm(parent)
+    return target == base or target.startswith(base + os.sep)
 
 
 def win_cmdline(command: str) -> str:
@@ -173,15 +180,19 @@ def win_cmdline(command: str) -> str:
     return f'cmd /c "{command}"'
 
 
-def staging_path_for(dest: Path) -> Path:
-    """为 --no-backup 找一个不冲突的暂存路径，便于 create_link 失败时原样移回。"""
-    base = dest.parent / f".{dest.name}.junction-staging"
+def unique_path(base: Path) -> Path:
+    """返回不与现有路径冲突的名字：base 已存在时依次尝试 <name>-1、<name>-2…"""
     candidate = base
     i = 1
     while os.path.lexists(candidate):
-        candidate = dest.parent / f".{dest.name}.junction-staging-{i}"
+        candidate = base.parent / f"{base.name}-{i}"
         i += 1
     return candidate
+
+
+def staging_path_for(dest: Path) -> Path:
+    """为 --no-backup 找一个不冲突的暂存路径，便于 create_link 失败时原样移回。"""
+    return unique_path(dest.parent / f".{dest.name}.junction-staging")
 
 
 def create_link(dest: Path, target: Path, dry_run: bool) -> str:
@@ -204,7 +215,10 @@ def create_link(dest: Path, target: Path, dry_run: bool) -> str:
 
 
 def remove_link(path: Path) -> bool:
-    """删除链接本身，不触碰其指向的内容。成功返回 True，失败返回 False。"""
+    """删除链接本身，不触碰其指向的内容。不是链接或删除失败返回 False。"""
+    # 先确认是链接：rmdir 对空实体目录也会成功，不能让它误删真实目录。
+    if not is_reparse_point(path):
+        return False
     try:
         path.rmdir()
         return True
@@ -349,9 +363,11 @@ def read_frontmatter(skill_dir: Path) -> dict[str, str]:
     if not lines or lines[0].strip() != "---":
         return {}
     data: dict[str, str] = {}
+    closed = False
     for line in lines[1:]:
         stripped = line.strip()
         if stripped == "---":
+            closed = True
             break
         if not stripped or stripped.startswith("#") or line[:1].isspace() or ":" not in line:
             continue
@@ -359,7 +375,8 @@ def read_frontmatter(skill_dir: Path) -> dict[str, str]:
         key = key.strip().lower()
         if key and key not in data:
             data[key] = value.strip().strip("'\"")
-    return data
+    # 没有闭合的 --- 不算合法 frontmatter，避免把正文里的 key: value 误当配置。
+    return data if closed else {}
 
 
 def frontmatter_name(skill_dir: Path) -> str | None:
@@ -406,9 +423,17 @@ def main() -> int:
     args = ap.parse_args()
 
     patterns = parse_patterns(args.only) if args.only else []
+    if args.only is not None and not patterns:
+        print("[错误] --only 未提供有效的技能名（例如只写了逗号或空串）；本次未做任何改动。", file=sys.stderr)
+        return 2
+    # args.prune 仅为向后兼容保留：失效链接清理在每次执行时都会自动进行。
 
     repo = resolve_repo(args.repo)
-    skills_dir = Path(args.skills_dir).expanduser().resolve() if args.skills_dir else default_skills_dir()
+    skills_dir = (
+        Path(args.skills_dir).expanduser().resolve()
+        if args.skills_dir
+        else default_skills_dir().resolve()
+    )
     backup_root = (
         Path(args.backup_dir).expanduser().resolve()
         if args.backup_dir
@@ -421,20 +446,19 @@ def main() -> int:
           + (f" · 仅指定目标技能（{len(patterns)} 条）" if patterns else ""))
     print()
 
-    if not skills_dir.is_dir():
-        if skills_dir.exists():
-            print(f"[错误] 技能目录路径是文件而非目录：{skills_dir}", file=sys.stderr)
-            return 2
-        if args.dry_run:
-            print(f"[提示] 技能目录尚不存在，执行时将被创建：{skills_dir}")
-        else:
-            try:
-                skills_dir.mkdir(parents=True, exist_ok=True)
-            except OSError as exc:
-                print(f"[错误] 无法创建技能目录 {skills_dir}：{exc}", file=sys.stderr)
-                return 2
+    skills_dir_exists = skills_dir.is_dir()
+    if not skills_dir_exists and skills_dir.exists():
+        print(f"[错误] 技能目录路径是文件而非目录：{skills_dir}", file=sys.stderr)
+        return 2
+    if not skills_dir_exists and args.dry_run:
+        print(f"[提示] 技能目录尚不存在，执行时将被创建：{skills_dir}")
 
-    discovered = discover_skills(repo)
+    try:
+        discovered = discover_skills(repo)
+        ignored = [p.name for p in repo.iterdir() if p.is_dir() and p.name != ".git" and not has_skill_md(p)]
+    except OSError as exc:
+        print(f"[错误] 无法读取仓库目录 {repo}：{exc}", file=sys.stderr)
+        return 2
     if not discovered:
         print(f"[错误] 仓库 {repo} 下没有发现任何含 SKILL.md 的技能目录")
         return 2
@@ -451,9 +475,16 @@ def main() -> int:
         if unmatched:
             print(f"[警告] 这些名字 / 通配没有命中：{', '.join(unmatched)}（其余继续处理）")
 
-    ignored = [p.name for p in repo.iterdir() if p.is_dir() and p.name != ".git" and not has_skill_md(p)]
     print(f"发现技能 {len(discovered)} 个" + (f"；忽略非技能目录 {len(ignored)} 个：{', '.join(ignored)}" if ignored else ""))
     print("-" * 78)
+
+    # 所有校验通过后才创建技能目录：--only 未命中、仓库不合法等情况保证不改动任何路径。
+    if not skills_dir_exists and not args.dry_run:
+        try:
+            skills_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            print(f"[错误] 无法创建技能目录 {skills_dir}：{exc}", file=sys.stderr)
+            return 2
 
     stats = {"created": 0, "replaced": 0, "relinked": 0, "skipped": 0, "backed_up": 0, "pruned": 0, "disabled": 0, "unlinked": 0, "blocked": 0, "failed": 0}
     backup_dir: Path | None = None
@@ -463,9 +494,6 @@ def main() -> int:
     for skill in skills:
         target = skill
         dest = skills_dir / skill.name
-        fm = frontmatter_name(skill)
-        if fm and fm != skill.name:
-            say("WARN", skill.name, f"frontmatter name='{fm}' 与目录名不一致，仍按目录名链接")
 
         disabled = junction_disabled(skill)
         if disabled is None:
@@ -502,6 +530,10 @@ def main() -> int:
             )
             stats["unlinked"] += 1
             continue
+
+        fm = frontmatter_name(skill)
+        if fm and fm != skill.name:
+            say("WARN", skill.name, f"frontmatter name='{fm}' 与目录名不一致，仍按目录名链接")
 
         if not os.path.lexists(dest):
             try:
@@ -552,7 +584,13 @@ def main() -> int:
             continue
 
         # 实体目录：先比对内容，再备份，最后替换
-        diff, only_local, only_repo = compare_dirs(dest, target)
+        try:
+            diff, only_local, only_repo = compare_dirs(dest, target)
+        except OSError as exc:
+            say("FAIL", skill.name, f"比对本地目录与仓库失败：{exc}")
+            stats["failed"] += 1
+            failures.append(skill.name)
+            continue
         if diff or only_local:
             detail = []
             if diff:
@@ -569,9 +607,8 @@ def main() -> int:
                     else "已跳过；确认可丢弃这些本地改动后加 --force 重跑"
                 )
                 say("HELD", skill.name, hint)
-                # 预演只报告计划，不累计 blocked，避免退出码被误置为 3。
-                if not args.dry_run:
-                    stats["blocked"] += 1
+                # 预演也计入计划数；退出码 3 只在执行模式触发（见文末判断）。
+                stats["blocked"] += 1
                 continue
 
         method = "未备份直接删除" if args.no_backup else f"已备份到 {backup_root}"
@@ -582,7 +619,8 @@ def main() -> int:
                 if is_backup:
                     backup_dir = backup_dir or backup_root
                     backup_dir.mkdir(parents=True, exist_ok=True)
-                    staged = backup_dir / skill.name
+                    # 备份目录里已有同名项时换用带后缀的新名字，避免 shutil.move 把目录移进旧备份里。
+                    staged = unique_path(backup_dir / skill.name)
                 else:
                     # 即使不备份也先暂存，create_link 失败时可原样移回。
                     staged = staging_path_for(dest)
@@ -594,6 +632,8 @@ def main() -> int:
             stats["replaced"] += 1
             if staged is not None and not is_backup:
                 shutil.rmtree(staged, ignore_errors=True)
+                if os.path.lexists(staged):
+                    print(f"  [警告] 未能清理暂存目录（旧本地内容仍在）：{staged}")
         except OSError as exc:
             # 回滚：把移走的目录放回原位，失败的 mklink 不会让本地 skill 消失。
             if staged is not None and not os.path.lexists(dest):
@@ -663,6 +703,11 @@ def main() -> int:
                     else:
                         say("PASS", skill.name, "已禁用 junction，本地链接不属于本仓库（未改动）")
                 continue
+            if not os.path.lexists(dest):
+                say("FAIL", skill.name, "未形成链接（本地目录不存在）")
+                bad += 1
+                failures.append(skill.name)
+                continue
             if not is_reparse_point(dest):
                 say("FAIL", skill.name, "未形成链接（仍是实体目录）")
                 bad += 1
@@ -674,11 +719,16 @@ def main() -> int:
                 bad += 1
                 failures.append(skill.name)
                 continue
+            if not same_path(current, skill):
+                say("FAIL", skill.name, f"链接指向错误，实际指向 {current}")
+                bad += 1
+                failures.append(skill.name)
+                continue
             skill_md = find_skill_md(dest)  # 大小写不敏感，兼容 POSIX 符号链接
-            if same_path(current, skill) and skill_md is not None:
+            if skill_md is not None:
                 say("PASS", skill.name, f"指向正确，SKILL.md 可读 ({skill_md.stat().st_size} B)")
             else:
-                say("FAIL", skill.name, f"链接异常，实际指向 {current}")
+                say("FAIL", skill.name, "链接指向正确，但读不到 SKILL.md")
                 bad += 1
                 failures.append(skill.name)
         if bad == 0:

@@ -98,6 +98,27 @@ class RepoResolutionTests(unittest.TestCase):
                     link_skills.resolve_repo(None)
             self.assertEqual(ctx.exception.code, 2)
 
+    def test_env_repo_with_suffix_name_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            bad = base / "workbuddy-extensions-old"  # 名称只差后缀也不认
+            (bad / ".git").mkdir(parents=True)
+            env = {var: "" for var in link_skills.REPO_ENV_VARS}
+            env["WORKBUDDY_SKILLS_REPO"] = str(bad)
+            env["USERPROFILE"] = str(base / "home")
+            with mock.patch.dict(os.environ, env):
+                with self.assertRaises(SystemExit) as ctx:
+                    link_skills.resolve_repo(None)
+            self.assertEqual(ctx.exception.code, 2)
+
+    def test_explicit_repo_path_is_file_exits_2(self):
+        with tempfile.TemporaryDirectory() as td:
+            weird = Path(td) / "workbuddy-extensions"
+            weird.write_text("not a dir", encoding="utf-8")
+            code, out, err = run_main(["prog", "--repo", str(weird)])
+            self.assertEqual(code, 2)
+            self.assertIn("不是目录", err)
+
     def test_env_repo_without_git_dir_is_rejected(self):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
@@ -152,6 +173,20 @@ class DryRunTests(unittest.TestCase):
             self.assertIn("（无）", out)
             self.assertNotIn("Traceback", out + err)
 
+    def test_unreadable_repo_exits_2(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "demo-skill")
+            skills_dir = base / "skills"
+            with mock.patch.object(link_skills, "discover_skills", side_effect=OSError("denied")):
+                code, out, err = run_main(
+                    ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+                )
+            self.assertEqual(code, 2)
+            self.assertIn("无法读取仓库目录", err)
+            self.assertFalse(skills_dir.exists(), "读取仓库失败时不能创建技能目录")
+
     def test_skills_dir_is_file_exits_2(self):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
@@ -180,7 +215,35 @@ class DryRunTests(unittest.TestCase):
             )
             self.assertEqual(code, 0, (out, err))
             self.assertIn("将跳过（预演）", out)
-            self.assertIn("阻止 0", out)
+            self.assertIn("阻止 1", out)  # 预演也统计计划阻止数，但退出码仍为 0
+
+    def test_only_miss_does_not_create_skills_dir(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "demo-skill")
+            skills_dir = base / "skills"  # 不存在
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir), "--only", "no-such"]
+            )
+            self.assertEqual(code, 2)
+            self.assertFalse(skills_dir.exists(), "--only 未命中不能先在本地创建空目录")
+
+    def test_only_blank_patterns_exit_2_without_changes(self):
+        for raw in ([","], ["，"], [""], [" , "]):
+            with self.subTest(raw=raw), tempfile.TemporaryDirectory() as td:
+                base = Path(td)
+                repo = make_repo(base)
+                make_skill(repo, "demo-skill")
+                skills_dir = base / "skills"
+                skills_dir.mkdir()
+                code, out, err = run_main(
+                    ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir), "--only", *raw]
+                )
+                self.assertEqual(code, 2, (out, err))
+                self.assertIn("未提供有效的技能名", err)
+                self.assertEqual(list(skills_dir.iterdir()), [], "空模式不能退化为全量同步")
+                self.assertNotIn("NEW", out)
 
 
 class ContentAndHelpersTests(unittest.TestCase):
@@ -220,6 +283,24 @@ class ContentAndHelpersTests(unittest.TestCase):
             self.assertFalse(link_skills.remove_link(real_dir))
             self.assertTrue(real_dir.is_dir())  # 失败时绝不删除本地内容
 
+    def test_remove_link_refuses_empty_real_dir(self):
+        with tempfile.TemporaryDirectory() as td:
+            empty_dir = Path(td) / "empty-dir"
+            empty_dir.mkdir()
+            # rmdir 对空目录也会成功，必须先确认是链接才允许删除
+            self.assertFalse(link_skills.remove_link(empty_dir))
+            self.assertTrue(empty_dir.is_dir())
+
+    def test_is_under_includes_parent_itself(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = base / "repo"
+            child = repo / "skill"
+            child.mkdir(parents=True)
+            self.assertTrue(link_skills.is_under(repo, repo))
+            self.assertTrue(link_skills.is_under(child, repo))
+            self.assertFalse(link_skills.is_under(base / "repo-other", repo))
+
     def test_win_cmdline_wraps_and_quotes(self):
         cmd = link_skills.win_cmdline('mklink /J "dest&x" "target|y"')
         self.assertEqual(cmd, 'cmd /c "mklink /J "dest&x" "target|y""')
@@ -236,10 +317,74 @@ class ContentAndHelpersTests(unittest.TestCase):
 
 class VersionAndRollbackTests(unittest.TestCase):
     def test_version_flag_and_constant(self):
-        self.assertEqual(link_skills.__version__, "1.4.0")
+        self.assertEqual(link_skills.__version__, "1.4.1")
         code, out, err = run_main(["prog", "--version"])
         self.assertEqual(code, 0)
-        self.assertIn("1.4.0", out)
+        self.assertIn("1.4.1", out)
+
+    def test_skill_md_version_and_description_match_script(self):
+        fm = link_skills.read_frontmatter(SKILL_ROOT)
+        self.assertEqual(fm.get("version"), link_skills.__version__, "SKILL.md 与脚本版本号必须一致")
+        self.assertTrue(fm.get("description"), "SKILL.md frontmatter 必须保留 description")
+        self.assertTrue(fm.get("description_en"), "SKILL.md frontmatter 必须保留 description_en")
+
+    def test_failed_new_link_verification_says_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "demo-skill")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            with mock.patch.object(link_skills, "create_link", side_effect=OSError("mklink failed")):
+                code, out, err = run_main(
+                    ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+                )
+            self.assertEqual(code, 1)
+            self.assertIn("本地目录不存在", out)
+            self.assertIn("未形成链接", out)
+
+    def test_backup_dir_collision_does_not_nest_move(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "demo-skill", "repo version")
+            skills_dir = base / "skills"
+            dest = skills_dir / "demo-skill"
+            dest.mkdir(parents=True)
+            (dest / "local.txt").write_text("old local", encoding="utf-8")
+            backup_root = base / "backup"
+            old_backup = backup_root / "demo-skill"
+            old_backup.mkdir(parents=True)
+            (old_backup / "previous.txt").write_text("earlier backup", encoding="utf-8")
+
+            code, out, err = run_main(
+                [
+                    "prog", "--repo", str(repo), "--skills-dir", str(skills_dir),
+                    "--force", "--backup-dir", str(backup_root),
+                ]
+            )
+            self.assertEqual(code, 0, (out, err))
+            # 旧备份原样保留，本次备份落在新的后缀目录里
+            self.assertTrue((old_backup / "previous.txt").exists())
+            self.assertFalse((old_backup / "demo-skill").exists(), "不能把本地目录嵌进旧备份")
+            new_backup = backup_root / "demo-skill-1"
+            self.assertTrue((new_backup / "local.txt").exists())
+            self.assertEqual(link_skills.read_link_target(dest), (repo / "demo-skill").resolve())
+
+    def test_compare_dirs_oserror_is_reported_without_traceback(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "demo-skill")
+            skills_dir = base / "skills"
+            (skills_dir / "demo-skill").mkdir(parents=True)
+            with mock.patch.object(link_skills, "compare_dirs", side_effect=OSError("denied")):
+                code, out, err = run_main(
+                    ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+                )
+            self.assertEqual(code, 1)
+            self.assertIn("比对本地目录与仓库失败", out)
+            self.assertNotIn("Traceback", out + err)
 
     def test_replace_rolls_back_when_create_fails(self):
         with tempfile.TemporaryDirectory() as td:
@@ -296,17 +441,17 @@ class VersionAndRollbackTests(unittest.TestCase):
 class FrontmatterFlagTests(unittest.TestCase):
     def test_junction_disabled_values(self):
         cases = [
-            ("", "junction_disabled: true\n", True),
-            ("", "junction_disabled: TRUE\n", True),
-            ("", "junction_disabled: 'true'\n", True),
-            ("", 'junction_disabled: "True"\n', True),
-            ("", "junction_disabled: true  # 注释\n", True),
-            ("", "junction_disabled: false\n", False),
-            ("", "junction_disabled:\n", False),
-            ("", "", False),
-            ("", "junction_disabled: maybe\n", None),
+            ("junction_disabled: true\n", True),
+            ("junction_disabled: TRUE\n", True),
+            ("junction_disabled: 'true'\n", True),
+            ('junction_disabled: "True"\n', True),
+            ("junction_disabled: true  # 注释\n", True),
+            ("junction_disabled: false\n", False),
+            ("junction_disabled:\n", False),
+            ("", False),
+            ("junction_disabled: maybe\n", None),
         ]
-        for _, extra, expected in cases:
+        for extra, expected in cases:
             with tempfile.TemporaryDirectory() as td:
                 skill = Path(td) / "demo"
                 skill.mkdir()
@@ -314,6 +459,16 @@ class FrontmatterFlagTests(unittest.TestCase):
                     f"---\nname: demo\n{extra}---\nbody\n", encoding="utf-8"
                 )
                 self.assertEqual(link_skills.junction_disabled(skill), expected, extra)
+
+    def test_unclosed_frontmatter_returns_empty(self):
+        with tempfile.TemporaryDirectory() as td:
+            skill = Path(td) / "demo"
+            skill.mkdir()
+            (skill / "SKILL.md").write_text(
+                "---\nname: demo\nbody line\njunction_disabled: true\n", encoding="utf-8"
+            )
+            self.assertEqual(link_skills.read_frontmatter(skill), {})
+            self.assertFalse(link_skills.junction_disabled(skill))
 
     def test_quoted_junction_enabled_is_not_confused(self):
         with tempfile.TemporaryDirectory() as td:
@@ -400,6 +555,23 @@ class JunctionDisabledTests(unittest.TestCase):
             self.assertTrue(dest.is_dir() and not link_skills.is_reparse_point(dest))
             self.assertTrue((dest / "local.txt").exists())
             self.assertIn("保留本地实体目录", out)
+
+    def test_disabled_skill_link_pointing_to_repo_root_is_removed(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            dest = skills_dir / "off-skill"
+            link_skills.create_link(dest, repo, False)  # 直接指向仓库根目录也算指向本仓库
+
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertFalse(os.path.lexists(dest))
+            self.assertIn("DROP", out)
 
     def test_disabled_skill_leaves_external_link_untouched(self):
         with tempfile.TemporaryDirectory() as td:

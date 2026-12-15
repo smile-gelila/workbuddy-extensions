@@ -4,7 +4,7 @@ This file provides guidance to CodeBuddy Code when working in this repository.
 
 ## Repository shape
 
-This repository is the single source of truth for WorkBuddy/CodeBuddy extensions: 1 tool (`git-commitlint`) and 8 skills. Local skill directories are not edited directly; on Windows they are NTFS junctions created by `junction-skill-repository/scripts/link_skills.py`. Non-Windows fallback is a manual copy, which must be re-synced by hand.
+This repository is the single source of truth for WorkBuddy/CodeBuddy extensions: 1 tool (`git-commitlint`) and 8 skills. Local skill directories are not edited directly; on Windows they are NTFS junctions created by `junction-skill-repository/scripts/link_skills.py`. On other platforms the same script falls back to directory symlinks; on non-NTFS volumes a manual copy must be re-synced by hand.
 
 `README.md` is the user-facing index; this file is the agent-facing guide. Keep both aligned when the repository shape or workflows change.
 
