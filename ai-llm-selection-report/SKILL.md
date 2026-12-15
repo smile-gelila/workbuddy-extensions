@@ -3,7 +3,7 @@ name: ai-llm-selection-report
 version: 2.0.0
 display_name: AI 大模型选型报告
 display_name_en: AI LLM Selection Report
-description: "生成或按季刷新《大模型选型报告》：检索并交叉核验国产主流大模型的能力（SuperCLUE）、官网刊例价与适用场景，先用脚本算清月成本、并列与三层路由，再产出含能力、成本、长上下文三张内联图表的单文件离线 HTML（八章、价格总表、场景卡、带日期来源），交付前必须通过 check_report.py --metrics 的 QUALITY_OK 质检，可同名覆盖同步到资料库。当用户提到「大模型选型报告」「国产大模型横评」「国产大模型对比」「大模型能力价格场景报告」「按季度更新大模型报告」时使用。"
+description: "生成或按季刷新《AI 大模型选型报告》：检索并交叉核验国产主流大模型的能力（SuperCLUE）、官网刊例价与适用场景，先用脚本算清月成本、并列与三层路由，再产出含能力、成本、长上下文三张内联图表的单文件离线 HTML（八章、价格总表、场景卡、带日期来源），交付前必须通过 check_report.py --metrics 的 QUALITY_OK 质检，可同名覆盖同步到资料库。当用户提到「AI 大模型选型报告」「国产大模型横评」「国产大模型对比」「大模型能力价格场景报告」「按季度更新大模型报告」时使用。"
 description_en: "Generate or refresh the LLM Selection Report: research and cross-check mainstream China-market LLMs on capability (SuperCLUE), official list price and fit; compute monthly cost, ties and three-tier routing with bundled scripts before writing; deliver a self-contained single-file HTML report with three inline SVG charts, eight chapters, a price table, scenario cards and dated sources that passes check_report.py --metrics with QUALITY_OK. Use when asked for an LLM selection report, a China-market LLM head-to-head comparison, a capability-price-scenario report, or a quarterly refresh of such a report."
 agent_created: true
 ---
@@ -87,7 +87,7 @@ python "$SKILL/scripts/render_charts.py" data/models.json --out charts
 
 ### 5. 写报告
 
-把 `assets/report-shell.html` 复制为输出文件（建议命名 `大模型选型报告 YYYYMMDD.html`），先按数据扩展骨架，再替换所有 `{{PLACEHOLDER}}`。
+把 `assets/report-shell.html` 复制为输出文件（建议命名 `AI 大模型选型报告 YYYYMMDD.html`），先按数据扩展骨架，再替换所有 `{{PLACEHOLDER}}`。
 
 **骨架只给了样板数量，必须扩展**：
 
@@ -119,7 +119,7 @@ python "$SKILL/scripts/render_charts.py" data/models.json --out charts
 ### 6. 质检与交付
 
 ```bash
-python "$SKILL/scripts/check_report.py" "大模型选型报告 YYYYMMDD.html" --metrics data/metrics.json
+python "$SKILL/scripts/check_report.py" "AI 大模型选型报告 YYYYMMDD.html" --metrics data/metrics.json
 ```
 
 必须输出 `QUALITY_OK`，且没有任何 FAIL。字数与来源条数只发 WARN、不阻断，交付前仍应补齐（正文目标 6,000–9,000 字，按汉字数 + 拉丁词数计）。

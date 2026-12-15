@@ -159,11 +159,11 @@
 ├── README.md                           # 英文说明
 ├── README_CN.md                        # 中文说明
 ├── SECURITY.md                         # 安全策略
-├── a-share-review-brief/               # A股复盘简报
-├── ai-brief/                           # 人工智能简报
 ├── business-finance-brief/             # 商业财经简报
 ├── git-commitlint/                     # 提交规范校验
 ├── junction-skill-repository/          # 联接技能仓库
+├── ai-brief/                           # 人工智能简报
+├── a-share-review-brief/               # A股复盘简报
 ├── ai-llm-selection-report/            # AI 大模型选型报告
 ├── reset-yinxiangbiji-updatedtime/     # 重置印象笔记更新时间
 ├── sync-model-config/                  # 同步模型配置

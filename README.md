@@ -159,11 +159,11 @@ The `version` field in `SKILL.md` frontmatter is the single source of skill vers
 ├── README.md                           # English README
 ├── README_CN.md                        # Chinese README
 ├── SECURITY.md                         # Security policy
-├── a-share-review-brief/               # A-Share review brief
-├── ai-brief/                           # AI brief
 ├── business-finance-brief/             # Business & finance brief
 ├── git-commitlint/                     # Commit message lint
 ├── junction-skill-repository/          # Link skill repository
+├── ai-brief/                           # AI brief
+├── a-share-review-brief/               # A-Share review brief
 ├── ai-llm-selection-report/            # AI LLM selection report
 ├── reset-yinxiangbiji-updatedtime/     # Reset Evernote updated time
 ├── sync-model-config/                  # Sync model config
