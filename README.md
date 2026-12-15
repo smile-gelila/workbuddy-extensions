@@ -106,6 +106,7 @@
 - **密钥不入库**：`sync-model-config` 会把含 `apiKey` 的 `wordbuddy-models.json` 放进云同步目录，`~\.workbuddy\sync\backup\` 下的本地备份同样是明文；请确认云盘账户与共享设置可信，并确保这些文件不被提交。
 - **优先机器校验**：报告类交付物以**单文件自包含 HTML** 为主，交付前先跑技能自带的校验脚本；提交规范钩子只校验提交信息，不能代替内容校验。
 - **归档走同名覆盖**：报告需要归档时按同名覆盖同步到资料库，避免同一份报告在库里堆出多个版本。
+- **终端代理不写死地址**：`sync-terminal-proxy` 用 `# >>> sync-terminal-proxy: <tag> >>>` 受管块维护启动文件与 PowerShell 7 profile，改动前把原文件备份到 `%USERPROFILE%\.sync-terminal-proxy\backup\`；VS Code 只清理 `terminal.integrated.env.windows` 里的代理键，不修改用户显式设置的 `http.proxy`（仅告警）。
 
 ## 提交规范
 
@@ -138,6 +139,7 @@
 | --- | --- | --- |
 | 取消某个技能联接 | 在技能 `SKILL.md` 的 frontmatter 写 `junction_disabled: true` 后重新同步（自动移除本地链接），或手动 `rmdir` 本地链接；悬空链接在同步时自动清理 | [junction-skill-repository](junction-skill-repository/SKILL.md) |
 | 恢复两份独立配置 | 管理员运行 `sync-model-config\scripts\uninstall_models_sync.ps1`（配置不在默认位置时加 `-ConfigPath "<config>"`），删任务并把实体内容还原成两份 `models.json` | [sync-model-config](sync-model-config/SKILL.md) |
+| 取消终端代理同步 | 运行 `sync-terminal-proxy\scripts\sync_terminal_proxy.ps1 -Uninstall`（可先加 `-DryRun` 预演），移除受管块与本技能生成的同步脚本；已清理的 VS Code 代理键不回滚，可从 `%USERPROFILE%\.sync-terminal-proxy\backup\` 手动恢复 | [sync-terminal-proxy](sync-terminal-proxy/SKILL.md) |
 | 撤销时间戳批量改写 | 用技能 `out/` 目录下的 `rollback_*.csv` 按原值回写 | [reset-yinxiangbiji-updatedtime](reset-yinxiangbiji-updatedtime/SKILL.md) |
 | 取消提交钩子 | `./git-commitlint/bin/commitlint uninstall`（全局加 `--global`） | [git-commitlint](git-commitlint/README.md) |
 
@@ -152,6 +154,9 @@
 | 提交钩子完全不触发 | `git config --get core.hooksPath`；仓库自己设过仓库级 `core.hooksPath`（如 husky）时优先它的配置 |
 | `models.json` 又变回实体文件 | 应用用「临时文件 + 重命名」写配置，守护任务 3 分钟内自愈，属预期 |
 | 同步模型配置提示找不到 `wordbuddy-models.json` | 确认 OneDrive 已登录并同步完成；自动查找只认 `%USERPROFILE%\OneDrive` 与 `D:\OneDrive`，仍没有就显式传 `-TargetPath` / `-Path`，不要擅自新建或换目录 |
+| 切换代理端口后终端环境变量还是旧的 | 已打开的旧终端不会自动刷新，新开终端即可；或在当前会话手动重新加载：Git Bash `. ~/.system-proxy.sh`、MSYS2 `. /etc/profile.d/zz-system-proxy.sh`、PowerShell 7 `. $PROFILE.CurrentUserAllHosts`；VS Code 集成终端需重开。可运行 `sync_terminal_proxy.ps1 -Status` 核对各目标状态 |
+| VS Code 仍不跟随系统代理 | 先看 `settings.json` / `profiles\*\settings.json` 是否显式设置了 `http.proxy`（技能只告警不修改，需清空）；再确认集成终端代理键未被重新写死，运行 `sync_terminal_proxy.ps1 -DryRun` 预演或 `-Status` 检查漂移 |
+| 系统代理使用 PAC 自动配置 | Shell 与 PowerShell 7 仅保留 `SYSTEM_PROXY_PAC` 供参考，不会展开 PAC 规则；依赖 PAC 分流的工具请使用支持 PAC 的代理客户端或手动配置 |
 
 ## 目录结构
 
