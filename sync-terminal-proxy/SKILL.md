@@ -185,5 +185,5 @@ ssh -G github.com | Select-String -Pattern '^proxycommand '   # 应显示 connec
 - `~/.ssh/config` 只管理 `Host github.com` 的代理，不处理自定义 Host 别名（如 `Host gh`）或 GitHub Enterprise；若用户已手动配置作用于 `github.com` 的 `ProxyCommand` / `ProxyJump`，本技能保留手动配置并告警，不接管。`connect.exe` 依赖 Git for Windows 自带版本，找不到时 GitHub 目标记为跳过。
 - PowerShell 7 在 Windows 上环境变量名大小写不敏感，同一变量只保留一份存储名；`$env:HTTP_PROXY` 与 `$env:http_proxy` 读取结果一致，子进程通过 Win32 大小写不敏感查找或由 Shell 启动脚本再次导出两份。
 - VS Code 的 JSONC 清理范围仅限顶层 `terminal.integrated.env.windows` 对象内的代理键；该对象内部若有注释会在重建时被移除（对象外内容保持不变）。若用户显式配置了 `http.proxy`，脚本只告警不修改，需用户自行清空后才能完全跟随系统代理。
-- MSYS2 位于受保护目录时写入 `etc\` 可能需要管理员权限；默认 `C:\msys64` 普通用户可写。
+- MSYS2 位于受保护目录时写入 `etc\` 可能需要管理员权限；默认候选 `C:\msys64`、`D:\msys64` 普通用户通常可写。MSYS2 装在其它盘符或自定义目录时用 `-Msys2Root` 指定，否则默认探测失败会报 `[ERROR]`（不会静默跳过）。
 - 本技能不修改系统级 WinHTTP 代理（`netsh winhttp`），只跟随用户级 WinINET 系统代理设置。

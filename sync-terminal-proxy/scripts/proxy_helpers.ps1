@@ -745,3 +745,16 @@ function Find-GitConnectExe {
     }
     return $null
 }
+
+# Default MSYS2 install roots probed in order when -Msys2Root is not given.
+$script:Msys2DefaultSearchRoots = @('C:\msys64', 'D:\msys64')
+
+# Return the first existing MSYS2 root from the candidate list, or $null.
+function Find-Msys2Root {
+    param([string[]]$Candidates = $script:Msys2DefaultSearchRoots)
+    foreach ($c in @($Candidates)) {
+        if ([string]::IsNullOrWhiteSpace($c)) { continue }
+        if (Test-Path -LiteralPath $c -PathType Container) { return $c }
+    }
+    return $null
+}
