@@ -14,14 +14,12 @@
 
 ## 环境要求
 
-| 用途 | 要求 |
-| --- | --- |
-| 全部 | Git；WorkBuddy 或 CodeBuddy（或其他兼容 SKILLS 规范的智能体） |
-| 提交规范校验 | POSIX sh + Git（Git Bash / WSL / MSYS 任选），零依赖，不需要 Node.js |
-| 联接技能仓库 | Windows + NTFS（使用目录联接 Junction） |
-| 同步模型配置 | Windows + PowerShell + 计划任务（注册 S4U 任务需管理员权限） |
-| 同步终端代理 | Windows + PowerShell 5.1+；Git Bash / MSYS2 / PowerShell 7 / VS Code / Git 按需存在，缺哪个自动跳过；GitHub SSH 代理需要 Git for Windows 自带的 `connect.exe` |
-| 报告与数据脚本 | Python 3；第三方依赖见各 `SKILL.md`，目前只有 `reset-yinxiangbiji-updatedtime` 需要（`evernote3`、`thrift`） |
+- **全部**：Git；WorkBuddy 或 CodeBuddy（或其他兼容 SKILLS 规范的智能体）
+- **提交规范校验**：POSIX sh + Git（Git Bash / WSL / MSYS 任选），零依赖，不需要 Node.js
+- **联接技能仓库**：Windows + NTFS（使用目录联接 Junction）
+- **同步模型配置**：Windows + PowerShell + 计划任务（注册 S4U 任务需管理员权限）
+- **同步终端代理**：Windows + PowerShell 5.1+；Git Bash / MSYS2 / PowerShell 7 / VS Code / Git 按需存在，缺哪个自动跳过；GitHub SSH 代理需要 Git for Windows 自带的 `connect.exe`
+- **报告与数据脚本**：Python 3；第三方依赖见各 `SKILL.md`，目前只有 `reset-yinxiangbiji-updatedtime` 需要（`evernote3`、`thrift`）
 
 ## 路径约定
 
@@ -64,41 +62,33 @@
 
 ### 工具
 
-| 工具 | 说明 | 平台 | 文档 |
-| --- | --- | --- | --- |
-| Git 提交规范校验 | Conventional Commits 提交信息校验钩子：POSIX sh 实现、零依赖，可全局或单仓库接入，支持透传仓库原有钩子与 CI 历史校验 | 跨平台 | [git-commitlint](git-commitlint/README.md) |
+- **Git 提交规范校验** — Conventional Commits 提交信息校验钩子：POSIX sh 实现、零依赖，可全局或单仓库接入，支持透传仓库原有钩子与 CI 历史校验。（平台：跨平台；文档：[git-commitlint](git-commitlint/README.md)）
 
 ### 技能
 
 **基础设施**
 
-| 技能 | 说明 | 平台 | 文档 |
-| --- | --- | --- | --- |
-| 联接技能仓库 | 用 NTFS Junction 把仓库技能目录挂到本地 skills 目录，实现单一真相源；支持只挂指定技能、预演、强制覆盖、`junction_disabled: true` 禁用单个技能、自动清理失效链接与逐项校验 | Windows（非 Windows 回退符号链接） | [junction-skill-repository](junction-skill-repository/SKILL.md) |
-| 同步模型配置 | 把 WorkBuddy / CodeBuddy 的 `models.json` 归一成云盘里的实体文件 `wordbuddy-models.json`，两端路径建符号链接，配计划任务做断链与结构自愈（每 3 分钟一轮、S4U 无窗口） | Windows | [sync-model-config](sync-model-config/SKILL.md) |
-| 同步终端代理 | 把 Windows 系统代理同步到 Git Bash、MSYS2、PowerShell 7、VS Code、Git 与 GitHub：各 Shell / `pwsh` 启动时读取注册表并导出代理变量，子会话自动刷新、关闭代理时清理旧值；清理 VS Code 集成终端里硬编码的陈旧代理键；在 `~/.gitconfig` 维护 `http.proxy` 受管块、在 `~/.ssh/config` 维护 `github.com` 的 `ProxyCommand` 受管块（经 Git 自带 `connect.exe` 走 HTTP/SOCKS 代理），保留手动代理配置并支持预演、状态检查、卸载与备份 | Windows | [sync-terminal-proxy](sync-terminal-proxy/SKILL.md) |
+- **联接技能仓库** — 用 NTFS Junction 把仓库技能目录挂到本地 skills 目录，实现单一真相源；支持只挂指定技能、预演、强制覆盖、`junction_disabled: true` 禁用单个技能、自动清理失效链接与逐项校验。（平台：Windows，非 Windows 回退符号链接；文档：[junction-skill-repository](junction-skill-repository/SKILL.md)）
+- **同步模型配置** — 把 WorkBuddy / CodeBuddy 的 `models.json` 归一成云盘里的实体文件 `wordbuddy-models.json`，两端路径建符号链接，配计划任务做断链与结构自愈（每 3 分钟一轮、S4U 无窗口）。（平台：Windows；文档：[sync-model-config](sync-model-config/SKILL.md)）
+- **同步终端代理** — 把 Windows 系统代理同步到 Git Bash、MSYS2、PowerShell 7、VS Code、Git 与 GitHub：各 Shell / `pwsh` 启动时读取注册表并导出代理变量，子会话自动刷新、关闭代理时清理旧值；清理 VS Code 集成终端里硬编码的陈旧代理键；在 `~/.gitconfig` 维护 `http.proxy` 受管块、在 `~/.ssh/config` 维护 `github.com` 的 `ProxyCommand` 受管块（经 Git 自带 `connect.exe` 走 HTTP/SOCKS 代理），保留手动代理配置并支持预演、状态检查、卸载与备份。（平台：Windows；文档：[sync-terminal-proxy](sync-terminal-proxy/SKILL.md)）
 
 **数据修正**
 
-| 技能 | 说明 | 平台 | 文档 |
-| --- | --- | --- | --- |
-| 重置印象笔记更新时间 | 扫描 `updated ≠ created` 的笔记并批量对齐到创建时间，逐条落回滚日志；服务端未保留指定值即中止 | 跨平台 | [reset-yinxiangbiji-updatedtime](reset-yinxiangbiji-updatedtime/SKILL.md) |
+- **重置印象笔记更新时间** — 扫描 `updated ≠ created` 的笔记并批量对齐到创建时间，逐条落回滚日志；服务端未保留指定值即中止。（平台：跨平台；文档：[reset-yinxiangbiji-updatedtime](reset-yinxiangbiji-updatedtime/SKILL.md)）
 
 **报告与写作**
 
-| 技能 | 说明 | 平台 | 文档 |
-| --- | --- | --- | --- |
-| 塔勒布的思想地图 | 把塔勒布七部中文版著作串成一条思想链（五步收束 → 七部原著推进路线 → 七部译作观点与论据 → 全链收束）；输出单文件响应式 HTML，按需导出公众号内联版，并支持同名覆盖同步资料库 | 跨平台 | [taleb-mind-map](taleb-mind-map/SKILL.md) |
-| 大模型选型报告 | 生成或按季度更新《大模型选型报告》：对比国产主流模型的能力、价格与适用场景，输出含能力 / 成本 / 长上下文图表、价格总表、场景卡、三层路由与来源的单文件 HTML | 跨平台 | [llm-selection-report](llm-selection-report/SKILL.md) |
-| 人工智能简报 | 生成 AI 要闻简报（近半月 / 近 N 日 / 自定义区间）；四维加权评分去重后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML | 跨平台 | [ai-brief](ai-brief/SKILL.md) |
-| 商业财经简报 | 生成日报 / 周报 / 月报 / 近 N 日 / 自定义区间的商业财经简报；四维加权评分去重后保留最多 64 条，输出含中美证券市场行情图表的响应式单文件 HTML | 跨平台 | [business-finance-brief](business-finance-brief/SKILL.md) |
-| A股复盘简报 | 生成 A 股当日收盘复盘简报：结论先行 + 市场概览 / 盘面主线 / 资金面 / 技术面 / 驱动与日历 / 后市研判 / 数据来源与口径七章，含离线可用的 ECharts 图表与图 / 表切换、顶部吸顶章节导航和红涨绿跌配色；交付前机器校验，支持同名覆盖同步资料库 | 跨平台 | [a-share-review-brief](a-share-review-brief/SKILL.md) |
+- **塔勒布的思想地图** — 把塔勒布七部中文版著作串成一条思想链（五步收束 → 七部原著推进路线 → 七部译作观点与论据 → 全链收束）；输出单文件响应式 HTML，按需导出公众号内联版，并支持同名覆盖同步资料库。（平台：跨平台；文档：[taleb-mind-map](taleb-mind-map/SKILL.md)）
+- **大模型选型报告** — 生成或按季度更新《大模型选型报告》：对比国产主流模型的能力、价格与适用场景，输出含能力 / 成本 / 长上下文图表、价格总表、场景卡、三层路由与来源的单文件 HTML。（平台：跨平台；文档：[llm-selection-report](llm-selection-report/SKILL.md)）
+- **人工智能简报** — 生成 AI 要闻简报（近半月 / 近 N 日 / 自定义区间）；四维加权评分去重后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML。（平台：跨平台；文档：[ai-brief](ai-brief/SKILL.md)）
+- **商业财经简报** — 生成日报 / 周报 / 月报 / 近 N 日 / 自定义区间的商业财经简报；四维加权评分去重后保留最多 64 条，输出含中美证券市场行情图表的响应式单文件 HTML。（平台：跨平台；文档：[business-finance-brief](business-finance-brief/SKILL.md)）
+- **A股复盘简报** — 生成 A 股当日收盘复盘简报：结论先行 + 市场概览 / 盘面主线 / 资金面 / 技术面 / 驱动与日历 / 后市研判 / 数据来源与口径七章，含离线可用的 ECharts 图表与图 / 表切换、顶部吸顶章节导航和红涨绿跌配色；交付前机器校验，支持同名覆盖同步资料库。（平台：跨平台；文档：[a-share-review-brief](a-share-review-brief/SKILL.md)）
 
-> 「文档」列一律指向该扩展的说明文件：工具指向 `README.md`，技能指向 `SKILL.md`。技能的具体用法与边界以各自的 `SKILL.md` 为准，本页只做索引。
+> 每项末尾的「文档」链接一律指向该扩展的说明文件：工具指向 `README.md`，技能指向 `SKILL.md`。技能的具体用法与边界以各自的 `SKILL.md` 为准，本页只做索引。
 
 ### 连接器
 
-暂无。接入后按「连接器 / 说明 / 平台 / 文档」四列补一张表，并更新开头的数量统计。
+暂无。接入后按「连接器 / 说明 / 平台 / 文档」四项补一条列表项，并更新开头的数量统计。
 
 ## 使用约定
 
@@ -119,45 +109,39 @@
 
 `SKILL.md` frontmatter 的 `version` 是技能版本的唯一来源，不跟随仓库 tag。改动行为时同步 bump：
 
-| 改动 | 版本位 |
-| --- | --- |
-| 措辞澄清、错别字、不影响执行的注释 | patch |
-| 新增能力、参数、分支流程 | minor |
-| 输出结构、文件布局、调用方式变更 | major |
+- **patch**：措辞澄清、错别字、不影响执行的注释
+- **minor**：新增能力、参数、分支流程
+- **major**：输出结构、文件布局、调用方式变更
 
 ## 新增技能
 
 1. 在仓库根目录新建 `<skill-name>/`，至少包含 `SKILL.md`。frontmatter 里 `name` 与目录名一致，并补齐 `version`、`display_name`、`description`（建议同时给 `description_en`，写清触发词；有固定句式时加 `examples_zh` / `examples_en`）。
 2. 资源按用途放进 `assets/`、`references/`、`scripts/`，脚本要能在技能目录内独立运行；有产物目录时在技能目录内加一条 `.gitignore`。
-3. 更新本 README 三处：开头的数量统计、对应的技能表、目录结构；若改动仓库结构或工作流，同步更新 `CODEBUDDY.md`。
+3. 更新本 README 三处：开头的数量统计、对应的技能列表、目录结构；若改动仓库结构或工作流，同步更新 `CODEBUDDY.md`。
 4. 用「联接技能仓库」先 `--only <新技能> --dry-run` 预演，确认后再联接并逐项校验。
 5. 按 `feat(<skill>): ...` 提交，首版即带 `version: 1.0.0`。
 
 ## 回滚与卸载
 
-| 场景 | 做法 | 出处 |
-| --- | --- | --- |
-| 取消某个技能联接 | 在技能 `SKILL.md` 的 frontmatter 写 `junction_disabled: true` 后重新同步（自动移除本地链接），或手动 `rmdir` 本地链接；悬空链接在同步时自动清理 | [junction-skill-repository](junction-skill-repository/SKILL.md) |
-| 恢复两份独立配置 | 管理员运行 `sync-model-config\scripts\uninstall_models_sync.ps1`（配置不在默认位置时加 `-ConfigPath "<config>"`），删任务并把实体内容还原成两份 `models.json` | [sync-model-config](sync-model-config/SKILL.md) |
-| 取消终端代理同步 | 运行 `sync-terminal-proxy\scripts\sync_terminal_proxy.ps1 -Uninstall`（可先加 `-DryRun` 预演），移除受管块（含 `~/.gitconfig`、`~/.ssh/config`）与本技能生成的同步脚本；已清理的 VS Code 代理键不回滚，可从 `%USERPROFILE%\.sync-terminal-proxy\backup\` 手动恢复 | [sync-terminal-proxy](sync-terminal-proxy/SKILL.md) |
-| 撤销时间戳批量改写 | 用技能 `out/` 目录下的 `rollback_*.csv` 按原值回写 | [reset-yinxiangbiji-updatedtime](reset-yinxiangbiji-updatedtime/SKILL.md) |
-| 取消提交钩子 | `./git-commitlint/bin/commitlint uninstall`（全局加 `--global`） | [git-commitlint](git-commitlint/README.md) |
+- **取消某个技能联接**：在技能 `SKILL.md` 的 frontmatter 写 `junction_disabled: true` 后重新同步（自动移除本地链接），或手动 `rmdir` 本地链接；悬空链接在同步时自动清理。（出处：[junction-skill-repository](junction-skill-repository/SKILL.md)）
+- **恢复两份独立配置**：管理员运行 `sync-model-config\scripts\uninstall_models_sync.ps1`（配置不在默认位置时加 `-ConfigPath "<config>"`），删任务并把实体内容还原成两份 `models.json`。（出处：[sync-model-config](sync-model-config/SKILL.md)）
+- **取消终端代理同步**：运行 `sync-terminal-proxy\scripts\sync_terminal_proxy.ps1 -Uninstall`（可先加 `-DryRun` 预演），移除受管块（含 `~/.gitconfig`、`~/.ssh/config`）与本技能生成的同步脚本；已清理的 VS Code 代理键不回滚，可从 `%USERPROFILE%\.sync-terminal-proxy\backup\` 手动恢复。（出处：[sync-terminal-proxy](sync-terminal-proxy/SKILL.md)）
+- **撤销时间戳批量改写**：用技能 `out/` 目录下的 `rollback_*.csv` 按原值回写。（出处：[reset-yinxiangbiji-updatedtime](reset-yinxiangbiji-updatedtime/SKILL.md)）
+- **取消提交钩子**：`./git-commitlint/bin/commitlint uninstall`（全局加 `--global`）。（出处：[git-commitlint](git-commitlint/README.md)）
 
 ## 常见问题
 
-| 现象 | 先查这里 |
-| --- | --- |
-| 改了技能，客户端里没反应 | 本地 skills 是 Junction 还是早期复制的副本；必要时重启客户端重扫 |
-| 本地 skills 缺少某个技能 | 检查该技能 `SKILL.md` frontmatter 是否写了 `junction_disabled: true`（禁用项不建链接）；改回 `false` 后重跑 `link_skills.py` |
-| 技能全部失效 | 仓库被移动或重命名，重跑 `install.sh` 与 `link_skills.py` |
-| 提交被拦，报「类型不在允许列表」 | 仓库根 `.commitlintrc` 的 `CL_TYPES`；`commitlint config` 可打印当前生效规则 |
-| 提交钩子完全不触发 | `git config --get core.hooksPath`；仓库自己设过仓库级 `core.hooksPath`（如 husky）时优先它的配置 |
-| `models.json` 又变回实体文件 | 应用用「临时文件 + 重命名」写配置，守护任务 3 分钟内自愈，属预期 |
-| 同步模型配置提示找不到 `wordbuddy-models.json` | 确认 OneDrive 已登录并同步完成；自动查找只认 `%USERPROFILE%\OneDrive` 与 `D:\OneDrive`，仍没有就显式传 `-TargetPath` / `-Path`，不要擅自新建或换目录 |
-| 切换代理端口后终端环境变量还是旧的 | 已打开的旧终端不会自动刷新，新开终端即可；或在当前会话手动重新加载：Git Bash `. ~/.system-proxy.sh`、MSYS2 `. /etc/profile.d/zz-system-proxy.sh`、PowerShell 7 `. $PROFILE.CurrentUserAllHosts`；VS Code 集成终端需重开。可运行 `sync_terminal_proxy.ps1 -Status` 核对各目标状态 |
-| 切换代理端口后 Git 或 GitHub SSH 还是旧地址 | Git 与 SSH 不执行启动脚本，重新运行 `sync_terminal_proxy.ps1` 刷新 `~/.gitconfig` 与 `~/.ssh/config` 受管块；`-Status` 会报告 `[DRIFT] Git` / `[DRIFT] GitHub`；若存在手动 `http.proxy` 或作用于 `github.com` 的 `ProxyCommand`/`ProxyJump`，技能只告警不接管 |
-| VS Code 仍不跟随系统代理 | 先看 `settings.json` / `profiles\*\settings.json` 是否显式设置了 `http.proxy`（技能只告警不修改，需清空）；再确认集成终端代理键未被重新写死，运行 `sync_terminal_proxy.ps1 -DryRun` 预演或 `-Status` 检查漂移 |
-| 系统代理使用 PAC 自动配置 | Shell 与 PowerShell 7 仅保留 `SYSTEM_PROXY_PAC` 供参考，不会展开 PAC 规则；依赖 PAC 分流的工具请使用支持 PAC 的代理客户端或手动配置 |
+- **改了技能，客户端里没反应**：本地 skills 是 Junction 还是早期复制的副本；必要时重启客户端重扫
+- **本地 skills 缺少某个技能**：检查该技能 `SKILL.md` frontmatter 是否写了 `junction_disabled: true`（禁用项不建链接）；改回 `false` 后重跑 `link_skills.py`
+- **技能全部失效**：仓库被移动或重命名，重跑 `install.sh` 与 `link_skills.py`
+- **提交被拦，报「类型不在允许列表」**：仓库根 `.commitlintrc` 的 `CL_TYPES`；`commitlint config` 可打印当前生效规则
+- **提交钩子完全不触发**：`git config --get core.hooksPath`；仓库自己设过仓库级 `core.hooksPath`（如 husky）时优先它的配置
+- **`models.json` 又变回实体文件**：应用用「临时文件 + 重命名」写配置，守护任务 3 分钟内自愈，属预期
+- **同步模型配置提示找不到 `wordbuddy-models.json`**：确认 OneDrive 已登录并同步完成；自动查找只认 `%USERPROFILE%\OneDrive` 与 `D:\OneDrive`，仍没有就显式传 `-TargetPath` / `-Path`，不要擅自新建或换目录
+- **切换代理端口后终端环境变量还是旧的**：已打开的旧终端不会自动刷新，新开终端即可；或在当前会话手动重新加载：Git Bash `. ~/.system-proxy.sh`、MSYS2 `. /etc/profile.d/zz-system-proxy.sh`、PowerShell 7 `. $PROFILE.CurrentUserAllHosts`；VS Code 集成终端需重开。可运行 `sync_terminal_proxy.ps1 -Status` 核对各目标状态
+- **切换代理端口后 Git 或 GitHub SSH 还是旧地址**：Git 与 SSH 不执行启动脚本，重新运行 `sync_terminal_proxy.ps1` 刷新 `~/.gitconfig` 与 `~/.ssh/config` 受管块；`-Status` 会报告 `[DRIFT] Git` / `[DRIFT] GitHub`；若存在手动 `http.proxy` 或作用于 `github.com` 的 `ProxyCommand`/`ProxyJump`，技能只告警不接管
+- **VS Code 仍不跟随系统代理**：先看 `settings.json` / `profiles\*\settings.json` 是否显式设置了 `http.proxy`（技能只告警不修改，需清空）；再确认集成终端代理键未被重新写死，运行 `sync_terminal_proxy.ps1 -DryRun` 预演或 `-Status` 检查漂移
+- **系统代理使用 PAC 自动配置**：Shell 与 PowerShell 7 仅保留 `SYSTEM_PROXY_PAC` 供参考，不会展开 PAC 规则；依赖 PAC 分流的工具请使用支持 PAC 的代理客户端或手动配置
 
 ## 目录结构
 
