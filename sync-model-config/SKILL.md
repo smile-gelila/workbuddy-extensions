@@ -6,7 +6,6 @@ display_name_en: Sync Model Config
 description: "把 WorkBuddy / CodeBuddy 的 models.json 统一成 OneDrive 里的一份实体文件 wordbuddy-models.json，并在 %USERPROFILE%\\.workbuddy\\models.json 与 %USERPROFILE%\\.codebuddy\\models.json 建立符号链接，配合每 3 分钟一轮的 S4U 无窗口守护任务自愈断链与结构偏差。容器固定为对象结构 {\"models\":[...]}，发现裸数组先备份再就地归一；实体文件只按序认 %USERPROFILE%\\OneDrive 与 D:\\OneDrive 两处，都没有就中断并提示找不到 wordbuddy-models.json。内容差异按最近修改胜出或按 id 合并，支持卸载还原为独立文件。当用户要求同步 models.json、跨设备共用模型配置、把配置放进 OneDrive、修复断链、或在新机器复现同一套模型配置时使用。"
 description_en: "Unify WorkBuddy / CodeBuddy models.json into one real file wordbuddy-models.json inside OneDrive and symlink the two fixed paths %USERPROFILE%\\.workbuddy\\models.json and %USERPROFILE%\\.codebuddy\\models.json to it, with a 3-minute windowless S4U guard task that heals broken links and normalizes bare arrays to {\"models\":[...]}. The real file is only looked up in %USERPROFILE%\\OneDrive then D:\\OneDrive; if absent from both, stop and report that wordbuddy-models.json was not found. Resolves divergence by newest-wins or merge-by-id, and supports uninstalling back to standalone files. Use when asked to sync models.json, share model config across devices, put model config into OneDrive, auto-repair broken config links, or reproduce the same model setup on a new machine."
 agent_created: true
-junction_enabled: true
 ---
 
 # 同步模型配置

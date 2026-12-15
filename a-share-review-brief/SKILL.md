@@ -6,6 +6,7 @@ display_name_en: A-Share Review Brief
 description: "生成 A 股当日复盘简报：先取数并交叉核验，再按已确认版式产出单文件自包含的响应式 HTML（结论先行 + 市场概览 / 盘面主线 / 资金面 / 技术面 / 驱动与日历 / 后市研判 / 数据来源与口径 七章），含离线可用的 ECharts 图表与图/表切换、顶部吸顶章节导航和红涨绿跌配色；交付前跑机器校验，并可按同名覆盖同步到资料库（链接不变）。当用户提到 A股复盘、今日复盘、收盘复盘、盘面复盘、A股复盘简报、复盘报告，或要求把复盘简报同步到资料库时使用。"
 description_en: "Generate a same-day A-Share Review Brief: gather and cross-check market data first, then deliver a self-contained responsive single-file HTML report in the approved layout (verdict first, then seven sections: market overview, themes, capital flows, technicals, drivers & calendar, outlook, sources & definitions) with offline ECharts charts, chart/table toggles, a sticky section nav and China's red-up/green-down colors; validate it before delivery and sync it to the Library by overwriting the same-name node (link unchanged). Use when the user asks for an A-share review, today's closing recap, market wrap or A-share review brief, or to sync the brief to the Library."
 agent_created: true
+junction_disabled: true
 ---
 
 # A股复盘简报
