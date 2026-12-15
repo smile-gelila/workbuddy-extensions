@@ -3,9 +3,9 @@
   把多个应用的 models.json 统一链接到云同步目录中的同一份实体文件，并注册断链守护任务。
 
 .DESCRIPTION
-  执行顺序固定为：权限门槛（真实符号链接能力预检，支持开发者模式免提权）→ 链接预检 → 备份 → 内容归一（对象结构）→ 建链接（自动创建缺失的父目录）→ 写配置 → 注册守护 → 验收。
+  执行顺序固定为：定位目标（省略 -TargetPath 时，只读）→ 权限门槛（真实符号链接能力预检，支持开发者模式免提权）→ 备份现存非链接本地文件与云盘目标 → 选源归一（对象结构）→ 写回目标 → 建链接（自动创建缺失的父目录）→ 写配置 → 注册守护 → 验收。
   权限门槛在任何目录创建/日志/备份之前完成，失败即中止且不改动任何文件。
-  任一步失败只做「尽力回滚被替换的单个本地链接」，不做全量回滚；失败时以 PARTIAL 状态落盘并非零退出，详见日志。
+  后续步骤失败不做全量回滚：仅对已移入备份且原路径为空的本地实体文件尽力放回；链接/任务/验收有失败时以 PARTIAL 状态落盘并非零退出，详见日志。
 
 .PARAMETER LinkPath
   一个或多个需要变成符号链接的配置文件路径（如 WorkBuddy / CodeBuddy 的 models.json）。
@@ -33,7 +33,7 @@
   只有 S4U 起不来（缺「作为批处理作业登录」权限）时才需要这个开关，代价是每次触发会闪一下窗口。
 
 .PARAMETER KeepSnapshots
-  守护任务保留的快照目录数量，默认 10。
+  守护任务保留的快照目录数量，默认 10；须为 0 或正整数，负数会被写入配置并让守护每轮 FATAL。
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -Command "& '.\install_models_sync.ps1' -LinkPath @('C:\Users\me\.workbuddy\models.json','C:\Users\me\.codebuddy\models.json') -TargetPath 'D:\OneDrive\wordbuddy-models.json' -Merge"
@@ -291,7 +291,7 @@ foreach ($p in $links) {
 
 # --- 5. 写守护配置 ---
 $cfg = [pscustomobject]@{
-  version       = '1.7.0'
+  version       = '1.7.1'
   taskName      = $TaskName
   guardPath     = $guardPath
   syncDir       = $SyncDir
