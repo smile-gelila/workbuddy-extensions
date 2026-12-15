@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""A股复盘交付前校验：骨架顺序、导航锚点、图表容器、单文件自包含、日期一致、涨跌配色、免责声明。
+"""A 股复盘交付前校验：骨架顺序、导航锚点、图表容器、单文件自包含、日期一致、涨跌配色、免责声明。
 
 用法：
-    python check_brief.py "A股复盘 20261214.html"
+    python check_brief.py "A 股复盘 20261214.html"
     python check_brief.py assets/template.html
     python check_brief.py <文件> --json      # 额外输出 BRIEF_OK <json>（默认通过时也会打印）
 
@@ -337,7 +337,7 @@ def check(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="A股复盘交付前校验")
+    ap = argparse.ArgumentParser(description="A 股复盘交付前校验")
     ap.add_argument("path")
     ap.add_argument("--json", action="store_true", help="附带完整 JSON 明细（默认也会输出 BRIEF_OK 行）")
     args = ap.parse_args()

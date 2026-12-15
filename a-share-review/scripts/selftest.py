@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 from check_brief import check  # noqa: E402
 
 TPL = os.path.normpath(os.path.join(HERE, "..", "assets", "template.html"))
-GOOD_NAME = "A股复盘 20261214.html"
+GOOD_NAME = "A 股复盘 20261214.html"
 
 
 def run(name, html, expect=None, filename=GOOD_NAME):
@@ -39,7 +39,7 @@ def main():
     cases = []
     cases.append(run("baseline: 模板按规范文件名保存应零 ERROR", tpl))
     cases.append(run("wrong-date: 文件名日期与首屏不一致", tpl,
-                     "首屏日期与文件名不一致", filename="A股复盘 20261215.html"))
+                     "首屏日期与文件名不一致", filename="A 股复盘 20261215.html"))
     cases.append(run("no-disclaimer: 删除固定免责声明", tpl.replace("市场有风险，投资需谨慎。", "", 1),
                      "固定免责声明缺失或被改写"))
     cases.append(run("dangling-nav: 导航锚点指向不存在的 id",
@@ -64,8 +64,8 @@ def main():
                      tpl.replace('<div class="sec-no">05</div>', '<div class="sec-no">5</div>', 1),
                      "章节 05 的编号"))
     cases.append(run("bad-title: title 缺少当日日期",
-                     tpl.replace("<title>A股收盘复盘 · 2026-12-14｜缩量普涨里的高低切换</title>",
-                                 "<title>A股收盘复盘</title>", 1),
+                     tpl.replace("<title>A 股收盘复盘 · 2026-12-14｜缩量普涨里的高低切换</title>",
+                                 "<title>A 股收盘复盘</title>", 1),
                      "<title> 未包含文件名日期"))
 
     failed = [line for ok, line in cases if not ok]
