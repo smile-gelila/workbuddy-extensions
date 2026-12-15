@@ -7,7 +7,6 @@
 技能源码集中在一个 Git 仓库里：Windows 上用 NTFS 目录联接（Junction）接入本地 skills 目录，其它平台自动改用目录符号链接；再配合提交规范与机器校验，让「改技能」和「用技能」共用同一份文件——仓库是唯一真相源，本地 skills 目录只是它的入口。
 
 - **兼容性**：WorkBuddy、CodeBuddy，以及任何遵循 SKILLS 规范的 AI 智能体。
-- **智能体指南**：[CODEBUDDY.md](CODEBUDDY.md)（命令、改动流程与硬约束）。
 - **安全策略**：[SECURITY.md](SECURITY.md)（漏洞报告方式与敏感数据边界）。
 - **许可**：MIT（见 [LICENSE](LICENSE)）。
 - **参考资料**：[WorkBuddy 使用手册](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market) · [WorkBuddy 开放平台](https://open.workbuddy.cn/docs/skill)
@@ -103,7 +102,7 @@
 ## 提交规范
 
 - **工具**：[git-commitlint](git-commitlint/README.md)，格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
-- **消息与粒度**：语言与拆分规则见 [`.codebuddy/rules/git-commit-conventional.md`](.codebuddy/rules/git-commit-conventional.md)。
+- **消息与粒度**：语言与拆分规则见 [git-commitlint](git-commitlint/README.md) 的 FAQ。
 - **临时跳过**：`COMMITLINT_SKIP=1 git commit ...` 只跳过信息校验；`--no-verify` 会跳过全部钩子，救急才用。
 - **手动校验**：`echo 'feat(api): add endpoint' | ./git-commitlint/bin/commitlint check -`，不提交也能先验格式。
 
@@ -119,7 +118,7 @@
 
 1. 在仓库根目录新建 `<skill-name>/`，至少包含 `SKILL.md`。frontmatter 里 `name` 与目录名一致，并补齐 `version`、`display_name`、`description`（建议同时给 `description_en`，写清触发词；有固定句式时加 `examples_zh` / `examples_en`）。
 2. 资源按用途放进 `assets/`、`references/`、`scripts/`，脚本要能在技能目录内独立运行；有产物目录时在技能目录内加一条 `.gitignore`。
-3. 更新本 README 与英文版 `README.md` 三处：开头的数量统计、对应的技能列表、目录结构；若改动仓库结构或工作流，同步更新 `CODEBUDDY.md`。
+3. 更新本 README 与英文版 `README.md` 三处：开头的数量统计、对应的技能列表、目录结构。
 4. 用「联接技能仓库」先 `--only <新技能> --dry-run` 预演，确认后再联接并逐项校验。
 5. 按 `feat(<skill>): ...` 提交，首版即带 `version: 1.0.0`。
 
@@ -149,12 +148,8 @@
 
 ```
 .
-├── .codebuddy/
-│   └── rules/
-│       └── git-commit-conventional.md  # 提交惯例补充规则
 ├── .commitlintrc                       # 提交信息规则，随仓库生效
 ├── .gitignore
-├── CODEBUDDY.md                        # 智能体工作指引
 ├── LICENSE
 ├── README.md                           # 英文说明
 ├── README_CN.md                        # 中文说明

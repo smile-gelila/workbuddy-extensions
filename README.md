@@ -7,7 +7,6 @@
 Skill source lives in a single Git repository: on Windows, skills are linked into local skills directories using NTFS directory junctions; on other platforms it automatically falls back to directory symlinks. Together with commit linting and machine validation, this lets "editing skills" and "using skills" share the same files — the repository is the single source of truth, and local skills directories are just its entry points.
 
 - **Compatibility**: WorkBuddy, CodeBuddy, and any AI agent following the SKILLS specification.
-- **Agent guide**: [CODEBUDDY.md](CODEBUDDY.md) (commands, change workflow, and hard constraints).
 - **Security policy**: [SECURITY.md](SECURITY.md) (vulnerability reporting and sensitive data boundaries).
 - **License**: MIT (see [LICENSE](LICENSE)).
 - **References**: [WorkBuddy User Manual](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market) · [WorkBuddy Open Platform](https://open.workbuddy.cn/docs/skill)
@@ -103,7 +102,7 @@ None yet. After connecting one, add a bullet item with "Connector / Description 
 ## Commit convention
 
 - **Tool**: [git-commitlint](git-commitlint/README.md), following [Conventional Commits](https://www.conventionalcommits.org/).
-- **Message language and granularity**: see [`.codebuddy/rules/git-commit-conventional.md`](.codebuddy/rules/git-commit-conventional.md).
+- **Message language and granularity**: see the FAQ in [git-commitlint](git-commitlint/README.md).
 - **Temporary skip**: `COMMITLINT_SKIP=1 git commit ...` skips message validation only; `--no-verify` skips all hooks and is for emergencies only.
 - **Manual check**: `echo 'feat(api): add endpoint' | ./git-commitlint/bin/commitlint check -` validates format without committing.
 
@@ -119,7 +118,7 @@ The `version` field in `SKILL.md` frontmatter is the single source of skill vers
 
 1. Create `<skill-name>/` at the repository root with at least a `SKILL.md`. Frontmatter `name` must match the directory name, with `version`, `display_name`, `description` filled in (recommended: also `description_en` with trigger words; add `examples_zh` / `examples_en` when there are fixed phrases).
 2. Place resources by purpose in `assets/`, `references/`, and `scripts/`; scripts must run standalone inside the skill directory. Add a skill-level `.gitignore` if there is a product directory.
-3. Update three places in this README and the Chinese version `README_CN.md`: the count at the top, the corresponding skill list, and the directory structure; if repository structure or workflows change, also update `CODEBUDDY.md`.
+3. Update three places in this README and the Chinese version `README_CN.md`: the count at the top, the corresponding skill list, and the directory structure.
 4. Use "Link Skill Repository" with `--only <new-skill> --dry-run` first, then link and verify item by item after confirming.
 5. Commit as `feat(<skill>): ...`; the first version starts at `version: 1.0.0`.
 
@@ -149,12 +148,8 @@ The `version` field in `SKILL.md` frontmatter is the single source of skill vers
 
 ```
 .
-├── .codebuddy/
-│   └── rules/
-│       └── git-commit-conventional.md  # Additional commit conventions
 ├── .commitlintrc                       # Commit message rules, effective per repo
 ├── .gitignore
-├── CODEBUDDY.md                        # Agent working guide
 ├── LICENSE
 ├── README.md                           # English README
 ├── README_CN.md                        # Chinese README
