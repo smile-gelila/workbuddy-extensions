@@ -2,7 +2,7 @@
 # Dot-sourced by scripts/sync_terminal_proxy.ps1 and tests/run-tests.ps1.
 # Compatible with Windows PowerShell 5.1 and PowerShell 7+.
 
-$script:SyncTerminalProxyVersion = '1.0.0'
+$script:SyncTerminalProxyVersion = '1.1.0'
 
 # ---------------------------------------------------------------------------
 # Windows system proxy -> normalized snapshot
@@ -538,4 +538,210 @@ function Get-VsCodeHttpProxySetting {
         }
     }
     return $result
+}
+
+# ---------------------------------------------------------------------------
+# Git / GitHub proxy helpers
+# ---------------------------------------------------------------------------
+
+# Git only honours [http] proxy (https.proxy is ignored by Git), so prefer the
+# HTTPS proxy entry, then HTTP, then a SOCKS-only fallback.
+function Get-GitProxyValue {
+    param($Info)
+    if ($null -eq $Info -or -not $Info.Enabled) { return $null }
+    if ($Info.HttpsProxy) { return $Info.HttpsProxy }
+    if ($Info.HttpProxy) { return $Info.HttpProxy }
+    if ($Info.AllProxy) { return $Info.AllProxy }
+    return $null
+}
+
+function Get-GitConfigBlock {
+    param($Info)
+    $proxy = Get-GitProxyValue $Info
+    if ([string]::IsNullOrWhiteSpace($proxy)) { return $null }
+    return (@(
+        '# >>> sync-terminal-proxy: git >>>',
+        '# Managed by sync-terminal-proxy: git follows the Windows system proxy.',
+        '[http]',
+        "`tproxy = $proxy",
+        '# <<< sync-terminal-proxy: git <<<'
+    ) -join "`n")
+}
+
+# Manual [http] proxy entries outside the managed block. Kind=global covers
+# [http] proxy; Kind=url covers [http "<url>"] proxy (takes precedence for that URL).
+function Get-GitManualProxyOverrides {
+    param([string]$Text)
+    $found = @()
+    if ([string]::IsNullOrEmpty($Text)) { return @() }
+    $lf = ConvertTo-LfNewlines (Remove-ManagedBlock $Text 'git')
+    $section = ''
+    $subsection = ''
+    foreach ($line in ($lf -split "`n")) {
+        $t = $line.Trim()
+        if (-not $t -or $t.StartsWith('#') -or $t.StartsWith(';')) { continue }
+        $m = [regex]::Match($t, '^\[\s*([A-Za-z0-9.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\]')
+        if ($m.Success) {
+            $section = $m.Groups[1].Value.ToLowerInvariant()
+            $subsection = ''
+            if ($m.Groups[2].Success) { $subsection = $m.Groups[2].Value }
+            continue
+        }
+        $kv = [regex]::Match($t, '^([A-Za-z][A-Za-z0-9-]*)\s*=\s*(.*)$')
+        if (-not $kv.Success) { continue }
+        if ($kv.Groups[1].Value.ToLowerInvariant() -ne 'proxy') { continue }
+        $value = $kv.Groups[2].Value.Trim()
+        if ($section -eq 'http') {
+            if ($subsection) {
+                $found += [pscustomobject]@{ Kind = 'url'; Key = ('http.' + $subsection + '.proxy'); Value = $value }
+            }
+            else {
+                $found += [pscustomobject]@{ Kind = 'global'; Key = 'http.proxy'; Value = $value }
+            }
+        }
+    }
+    return @($found)
+}
+
+# "http://127.0.0.1:11000/" -> "127.0.0.1:11000" (connect.exe syntax).
+function ConvertTo-ProxyHostPort {
+    param([string]$Url)
+    if ([string]::IsNullOrWhiteSpace($Url)) { return $null }
+    $v = $Url.Trim()
+    $v = $v -replace '^[A-Za-z][A-Za-z0-9+.-]*://', ''
+    $slash = $v.IndexOf('/')
+    if ($slash -ge 0) { $v = $v.Substring(0, $slash) }
+    $at = $v.LastIndexOf('@')
+    if ($at -ge 0) { $v = $v.Substring($at + 1) }
+    if ([string]::IsNullOrWhiteSpace($v)) { return $null }
+    return $v
+}
+
+function Get-GitHubSshProxySpec {
+    param($Info)
+    if ($null -eq $Info -or -not $Info.Enabled) { return $null }
+    if ($Info.HttpProxy) {
+        $hp = ConvertTo-ProxyHostPort $Info.HttpProxy
+        if ($hp) { return [pscustomobject]@{ Mode = 'http'; HostPort = $hp } }
+    }
+    if ($Info.HttpsProxy) {
+        $hp = ConvertTo-ProxyHostPort $Info.HttpsProxy
+        if ($hp) { return [pscustomobject]@{ Mode = 'http'; HostPort = $hp } }
+    }
+    if ($Info.AllProxy) {
+        $hp = ConvertTo-ProxyHostPort $Info.AllProxy
+        if ($hp) { return [pscustomobject]@{ Mode = 'socks'; HostPort = $hp } }
+    }
+    return $null
+}
+
+function Get-GitHubSshBlock {
+    param($Info, [string]$ConnectExe)
+    $spec = Get-GitHubSshProxySpec $Info
+    if ($null -eq $spec -or [string]::IsNullOrWhiteSpace($ConnectExe)) { return $null }
+    $flag = '-H'
+    if ($spec.Mode -eq 'socks') { $flag = '-S' }
+    $exe = $ConnectExe.Trim() -replace '\\', '/'
+    return (@(
+        '# >>> sync-terminal-proxy: github >>>',
+        '# Managed by sync-terminal-proxy: route GitHub SSH through the Windows system proxy.',
+        'Host github.com',
+        "`tProxyCommand `"$exe`" $flag $($spec.HostPort) %h %p",
+        '# <<< sync-terminal-proxy: github <<<'
+    ) -join "`n")
+}
+
+function Test-SshHostPatternMatch {
+    param([string[]]$Patterns, [string]$HostName = 'github.com')
+    $matched = $false
+    foreach ($raw in @($Patterns)) {
+        if ([string]::IsNullOrWhiteSpace($raw)) { continue }
+        $negated = $false
+        $p = $raw.Trim()
+        if ($p.StartsWith('!')) { $negated = $true; $p = $p.Substring(1) }
+        if (-not $p) { continue }
+        $sb = New-Object System.Text.StringBuilder
+        foreach ($ch in $p.ToCharArray()) {
+            if ($ch -eq '*') { [void]$sb.Append('.*') }
+            elseif ($ch -eq '?') { [void]$sb.Append('.') }
+            else { [void]$sb.Append([regex]::Escape([string]$ch)) }
+        }
+        $pattern = '^' + $sb.ToString() + '$'
+        if ([regex]::IsMatch($HostName, $pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
+            if ($negated) { return $false }
+            $matched = $true
+        }
+    }
+    return $matched
+}
+
+# Active ProxyCommand / ProxyJump entries that apply to github.com outside the
+# managed github block. Commented lines and blocks for other hosts are ignored.
+function Get-SshGithubManualProxies {
+    param([string]$Text)
+    $found = @()
+    if ([string]::IsNullOrWhiteSpace($Text)) { return @() }
+    $lf = ConvertTo-LfNewlines (Remove-ManagedBlock $Text 'github')
+    $currentHosts = @()
+    $inMatch = $false
+    $seenBlock = $false
+    foreach ($line in ($lf -split "`n")) {
+        $t = $line.Trim()
+        if (-not $t -or $t.StartsWith('#')) { continue }
+        $m = [regex]::Match($t, '^([A-Za-z0-9]+)(?:\s*=\s*|\s+)(.*)$')
+        if (-not $m.Success) { continue }
+        $keyword = $m.Groups[1].Value.ToLowerInvariant()
+        $rest = $m.Groups[2].Value.Trim()
+        if ($keyword -eq 'host') {
+            $currentHosts = @($rest -split '\s+' | Where-Object { $_ })
+            $inMatch = $false
+            $seenBlock = $true
+            continue
+        }
+        if ($keyword -eq 'match') {
+            $currentHosts = @()
+            $inMatch = $true
+            $seenBlock = $true
+            continue
+        }
+        if ($keyword -eq 'proxycommand' -or $keyword -eq 'proxyjump') {
+            if ($inMatch) { continue }
+            $applies = $false
+            if ($currentHosts.Count -eq 0) { $applies = -not $seenBlock }
+            else { $applies = Test-SshHostPatternMatch $currentHosts 'github.com' }
+            if ($applies) {
+                $found += [pscustomobject]@{ Key = $keyword; Value = $rest }
+            }
+        }
+    }
+    return @($found)
+}
+
+# Locate connect.exe bundled with Git for Windows (ucrt64 or mingw64).
+function Find-GitConnectExe {
+    param([string]$Explicit = '')
+    if (-not [string]::IsNullOrWhiteSpace($Explicit)) {
+        if (Test-Path -LiteralPath $Explicit -PathType Leaf) { return (Resolve-Path -LiteralPath $Explicit).Path }
+        return $null
+    }
+    $candidates = New-Object System.Collections.ArrayList
+    $gitCmd = Get-Command 'git.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($gitCmd -and $gitCmd.Source) {
+        $gitRoot = Split-Path -Path (Split-Path -Path $gitCmd.Source -Parent) -Parent
+        [void]$candidates.Add((Join-Path $gitRoot 'ucrt64\bin\connect.exe'))
+        [void]$candidates.Add((Join-Path $gitRoot 'mingw64\bin\connect.exe'))
+        [void]$candidates.Add((Join-Path $gitRoot 'usr\bin\connect.exe'))
+    }
+    $bases = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, (Join-Path $env:LOCALAPPDATA 'Programs'))
+    foreach ($base in $bases) {
+        if (-not $base) { continue }
+        $gitDir = Join-Path $base 'Git'
+        [void]$candidates.Add((Join-Path $gitDir 'ucrt64\bin\connect.exe'))
+        [void]$candidates.Add((Join-Path $gitDir 'mingw64\bin\connect.exe'))
+        [void]$candidates.Add((Join-Path $gitDir 'usr\bin\connect.exe'))
+    }
+    foreach ($c in $candidates) {
+        if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { return (Resolve-Path -LiteralPath $c).Path }
+    }
+    return $null
 }

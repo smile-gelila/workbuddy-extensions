@@ -21,7 +21,7 @@ Two path rules are hard constraints, not preferences; read the owning `SKILL.md`
 
 `git-commitlint` is POSIX sh with zero runtime dependencies. Config precedence is built-in defaults → `~/.commitlintrc` → repository `.commitlintrc` → `COMMITLINT_CONFIG`. Installation writes an **absolute** `core.hooksPath` to `git-commitlint/hooks`, so re-run `install.sh` after moving the repository.
 
-`sync-model-config` scripts dot-source `sync_helpers.ps1`; `install_models_sync.ps1` writes `sync-config.json`, and the guard task reads only that config (default 3-minute S4U loop, whole-file last-write-wins). `sync-terminal-proxy` scripts dot-source `proxy_helpers.ps1`; `sync_terminal_proxy.ps1` installs `assets/system-proxy.sh` and `assets/powershell-profile.ps1` as standalone files or managed blocks (`# >>> sync-terminal-proxy: <tag> >>>`), removes hardcoded proxy keys from VS Code `terminal.integrated.env.windows` with a JSONC scanner, and backs up changed files under `%USERPROFILE%\.sync-terminal-proxy\backup\`; `-Status` exits 1 on drift, `-DryRun` and `-Status` are non-mutating, and `-Uninstall` does not roll back cleaned VS Code settings. `reset-yinxiangbiji-updatedtime` is a Python CLI with `token/status/scan/apply/rollback` subcommands and CSV rollback logs under `out/`.
+`sync-model-config` scripts dot-source `sync_helpers.ps1`; `install_models_sync.ps1` writes `sync-config.json`, and the guard task reads only that config (default 3-minute S4U loop, whole-file last-write-wins). `sync-terminal-proxy` scripts dot-source `proxy_helpers.ps1`; `sync_terminal_proxy.ps1` installs `assets/system-proxy.sh` and `assets/powershell-profile.ps1` as standalone files or managed blocks (`# >>> sync-terminal-proxy: <tag> >>>`), removes hardcoded proxy keys from VS Code `terminal.integrated.env.windows` with a JSONC scanner, writes a managed `[http] proxy` block to `~/.gitconfig` and a `Host github.com` `ProxyCommand` block (Git's bundled `connect.exe`, `-H` HTTP or `-S` SOCKS) to `~/.ssh/config` using the current registry snapshot (manual `http.proxy` / applicable `ProxyCommand`/`ProxyJump` are respected with a warning), and backs up changed files under `%USERPROFILE%\.sync-terminal-proxy\backup\`; `-Status` exits 1 on drift (including stale Git/GitHub blocks after a proxy port change), `-DryRun` and `-Status` are non-mutating, and `-Uninstall` does not roll back cleaned VS Code settings. `reset-yinxiangbiji-updatedtime` is a Python CLI with `token/status/scan/apply/rollback` subcommands and CSV rollback logs under `out/`.
 
 Report skills (`ai-brief`, `business-finance-brief`, `llm-selection-report`, `taleb-mind-map`, `a-share-review-brief`) share one pipeline: structured JSON or a template copy + references → a generator or metrics/chart script → self-contained single-file HTML → a check script → optional same-name-overwrite library sync. Their check scripts are the real quality gate; the commit hook only validates messages.
 
@@ -66,7 +66,7 @@ python a-share-review-brief/scripts/selftest.py                     # check_brie
 python taleb-mind-map/tests/check_widths.py                         # structural + CSS assertions
 ```
 
-`sync-model-config/tests/run-tests.ps1` and `sync-terminal-proxy/tests/run-tests.ps1` are linear assertion scripts with no per-case selector; `sync-terminal-proxy` tests run in temp sandboxes without touching real configs and print `ALL TESTS PASSED` / `RESULT passed=N failed=0`. For a single commit-message fixture use `commitlint check -f git-commitlint/tests/cases/valid/feat.txt`. `taleb-mind-map/tests/check_widths.py` asserts the four viewport widths (390/700/800/1000); real rendering still needs a browser.
+`sync-model-config/tests/run-tests.ps1` and `sync-terminal-proxy/tests/run-tests.ps1` are linear assertion scripts with no per-case selector; `sync-terminal-proxy` tests run in temp sandboxes without touching real configs (including a stub `connect.exe` under the sandbox via `-ConnectExe`) and print `ALL TESTS PASSED` / `RESULT passed=N failed=0`. For a single commit-message fixture use `commitlint check -f git-commitlint/tests/cases/valid/feat.txt`. `taleb-mind-map/tests/check_widths.py` asserts the four viewport widths (390/700/800/1000); real rendering still needs a browser.
 
 ### Skill entry points
 
@@ -118,7 +118,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File sync-terminal-proxy\scripts\
 
 Windows/PowerShell skills use backslash script paths in their own docs; Git Bash equivalents work with forward slashes. Only `reset-yinxiangbiji-updatedtime` needs third-party Python packages (`evernote3`, `thrift`); the other Python scripts are standard-library only.
 
-For `sync-terminal-proxy`, read `sync-terminal-proxy/SKILL.md` before install/uninstall: they rewrite shell startup files, the PowerShell 7 profile and VS Code settings (changed files are backed up under `%USERPROFILE%\.sync-terminal-proxy\backup\`). Non-mutating checks:
+For `sync-terminal-proxy`, read `sync-terminal-proxy/SKILL.md` before install/uninstall: they rewrite shell startup files, the PowerShell 7 profile, VS Code settings, `~/.gitconfig` and `~/.ssh/config` (changed files are backed up under `%USERPROFILE%\.sync-terminal-proxy\backup\`). Non-mutating checks:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File sync-terminal-proxy\scripts\sync_terminal_proxy.ps1 -DryRun
