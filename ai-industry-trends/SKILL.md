@@ -1,10 +1,10 @@
 ---
 name: ai-industry-trends
-version: 2.0.0
+version: 2.1.0
 display_name: AI 产业动态
 display_name_en: AI Industry Trends
-description: "生成 AI 产业动态（近半月 / 近 N 日 / 自定义区间）：多源检索统计窗口内的 AI 产业要闻，按事件影响力 40%、行业关注度 25%、时效性 15%、传播热度 20% 四维加权评分，去重排序后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML，交付前跑结构校验，并可同名覆盖同步到资料库。当用户提到 AI 产业动态、AI 行业动态、AI 简报 时使用。"
-description_en: "Generate AI Industry Trends reports (last half month / last N days / custom range): multi-source retrieval of AI industry news within the statistical window, four-dimension weighted scoring (event impact 40%, industry attention 25%, timeliness 15%, buzz 20%), deduplication and ranking down to at most 64 items, output as a responsive single-file HTML with sector distribution and key timeline points, structural validation before delivery, and same-name overwrite sync to the library. Use when the user mentions AI Industry Trends or AI news briefs."
+description: "生成 AI 产业动态（近一月 / 近 N 日 / 自定义区间）：多源检索统计窗口内的 AI 产业要闻，按事件影响力 40%、行业关注度 25%、时效性 15%、传播热度 20% 四维加权评分，去重排序后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML，交付前跑结构校验，并可同名覆盖同步到资料库。当用户提到 AI 产业动态、AI 行业动态、AI 简报 时使用。"
+description_en: "Generate AI Industry Trends reports (last month / last N days / custom range): multi-source retrieval of AI industry news within the statistical window, four-dimension weighted scoring (event impact 40%, industry attention 25%, timeliness 15%, buzz 20%), deduplication and ranking down to at most 64 items, output as a responsive single-file HTML with sector distribution and key timeline points, structural validation before delivery, and same-name overwrite sync to the library. Use when the user mentions AI Industry Trends or AI news briefs."
 agent_created: true
 ---
 
@@ -16,7 +16,7 @@ agent_created: true
 ## 何时使用
 
 - 用户要求「AI 产业动态 / AI 简报」
-- 用户给定起止日期，或说「最近 15 天」「这个月」的 AI 行业动态
+- 用户给定起止日期，或说「最近 15 天」「最近 30 天 / 近一月」「这个月」的 AI 行业动态
 - 延续已有的 AI 产业动态体系，在其上改条目、补时点、更新数据
 - 需要把成稿覆盖同步到资料库，保持同名条目只有一个
 
@@ -24,9 +24,9 @@ agent_created: true
 
 | 指令 | 窗口 | 文件名标签 | 检索 freshness |
 |---|---|---|---|
-| 近半月（缺省） | 今日往前 14 天 00:00 → 当前时刻 | 近半月 | `d15` |
+| 近一月 / 30 天（缺省） | 今日往前 29 天 00:00 → 当前时刻 | 近一月 | `d30` |
+| 近半月 / 15 天 | 今日往前 14 天 00:00 → 当前时刻 | 近半月 | `d15` |
 | 近 7 日 / 一周 | 往前 6 天 00:00 → 现在 | 近7日 | `d7` |
-| 近一月 / 30 天 | 往前 29 天 00:00 → 现在 | 近一月 | `d30` |
 | 自定义区间 | 用户给的 `--start` → `--end` | 见下方跨度规则 | 按跨度 |
 
 跨度规则（自定义区间的文件名标签，近似分桶，仅作展示；具名预设仍以上表为准）：窗口跨度 ≤1 天记「日报」，≤9 天记「近N日」，≤20 天记「近半月」，≤45 天记「近一月」，更长则记「近N日」。标签不改变实际统计窗口，窗口仍以 `--start` / `--end` 为准。
@@ -38,13 +38,13 @@ agent_created: true
 
 ### 第 1 步 · 确定窗口
 
-从系统时间取当天日期，不靠记忆推断。用户没说默认近半月。按「参数」表算出窗口起点、终点与文件名。
+从系统时间取当天日期，不靠记忆推断。用户没说默认近一月（30 天）。按「参数」表算出窗口起点、终点与文件名。
 
 想让脚本帮忙核对时，直接拿示例数据跑 `--dry`（此时 `ai_brief.json` 还没建，不要引用它）：
 
 ```bash
 python scripts/build_ai_brief.py --data assets/ai_brief.example.json \
-  --days 15 --date 2026-12-14 --dry    # 把日期换成当天
+  --days 30 --date 2026-12-14 --dry    # 把日期换成当天
 ```
 
 `--date` 传窗口终点当天，用来覆盖示例里写死的 `as_of`，且必须与窗口终点同一天。`--dry` 只打印不落盘。先看输出标题里的日期和 `window` 是否正确，再进入检索。自定义区间把 `--days` 换成 `--start / --end`，`--date` 填 `--end` 当天。
@@ -76,12 +76,12 @@ python scripts/build_ai_brief.py --data assets/ai_brief.example.json \
 
 ```bash
 SKILL_DIR="<本技能目录>"   # 如 ~/.workbuddy/skills/ai-industry-trends
-python "$SKILL_DIR/scripts/build_ai_brief.py" --data ./ai_brief.json --days 15 --out-dir .
+python "$SKILL_DIR/scripts/build_ai_brief.py" --data ./ai_brief.json --days 30 --out-dir .
 ```
 
 | 参数 | 作用 |
 |---|---|
-| `--days N` | 滚动窗口天数，缺省 15；给了 `--start` 时忽略 |
+| `--days N` | 滚动窗口天数，缺省 30；给了 `--start` 时忽略 |
 | `--start / --end` | 自定义区间；可传 `YYYY-MM-DD` 或 `YYYY-MM-DD HH:MM`，`--end` 缺省当前时刻 |
 | `--date YYYY-MM-DD` | 覆盖 json 的 `as_of`、固定统计基准日便于复现；须与窗口终点同一天，否则报错 |
 | `--out-dir` | 输出目录，缺省当前目录 |

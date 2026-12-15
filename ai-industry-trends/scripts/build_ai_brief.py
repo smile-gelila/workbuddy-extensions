@@ -6,9 +6,9 @@
 排序后截断至 max_items（默认 64）。
 
 用法：
-    python build_ai_brief.py --data ai_brief.json --days 15
+    python build_ai_brief.py --data ai_brief.json --days 30
     python build_ai_brief.py --data ai_brief.json --start 2026-11-30 --end 2026-12-14
-    python build_ai_brief.py --data ai_brief.json --days 15 --dry
+    python build_ai_brief.py --data ai_brief.json --days 30 --dry
 输出：AI 产业动态 20261214.html（文件名取统计窗口截止日）
 """
 import argparse
@@ -35,7 +35,7 @@ SEARCH_PAGE_RE = re.compile(r"([?&]q=|[?&]wd=|(^|/)search)", re.I)
 def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
-    ap.add_argument("--days", type=int, default=15, help="滚动窗口天数，缺省 15；给了 --start 时忽略")
+    ap.add_argument("--days", type=int, default=30, help="滚动窗口天数，缺省 30；给了 --start 时忽略")
     ap.add_argument("--start", default=None, help="统计窗口起点 YYYY-MM-DD，缺省按 --days 倒推")
     ap.add_argument("--end", default=None, help="统计窗口终点 YYYY-MM-DD 或 YYYY-MM-DD HH:MM，缺省当前时刻")
     ap.add_argument("--date", default=None, help="统计基准日，缺省取 json.as_of")
