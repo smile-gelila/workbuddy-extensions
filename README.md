@@ -81,7 +81,7 @@ So read the path conventions in `junction-skill-repository` before moving the re
 **Reports and writing**
 
 - **Taleb's Map of Ideas** — weaves Taleb's seven Chinese-edition books into one chain of thought (five-step convergence → seven-book progression route → viewpoints and arguments from the seven translations → full-chain convergence); outputs a self-contained responsive HTML file, optionally exports a WeChat inline version, and supports same-name overwrite sync to the Library. (Platform: cross-platform; docs: [taleb-mind-map](taleb-mind-map/SKILL.md))
-- **LLM Selection Report** — generates or quarterly updates the "LLM Selection Report": compares capability, pricing, and use cases of major Chinese models, outputting a single-file HTML with capability / cost / long-context charts, a price table, scenario cards, three-tier routing, and sources. (Platform: cross-platform; docs: [llm-selection-report](llm-selection-report/SKILL.md))
+- **AI LLM Selection Report** — generates or quarterly updates the "LLM Selection Report": compares capability, pricing, and use cases of major Chinese models, outputting a single-file HTML with capability / cost / long-context charts, a price table, scenario cards, three-tier routing, and sources. (Platform: cross-platform; docs: [ai-llm-selection-report](ai-llm-selection-report/SKILL.md))
 - **AI Brief** — generates AI news briefs (last half month / last N days / custom range); four-dimension weighted scoring with dedup keeping up to 64 items, outputting a responsive single-file HTML with sector distribution and key timeline points. (Platform: cross-platform; docs: [ai-brief](ai-brief/SKILL.md))
 - **Business & Finance Brief** — generates daily / weekly / monthly / last N days / custom range business and finance briefs; four-dimension weighted scoring with dedup keeping up to 64 items, outputting a responsive single-file HTML with China and US market charts. (Platform: cross-platform; docs: [business-finance-brief](business-finance-brief/SKILL.md))
 - **A-Share Review Brief** — generates a same-day A-share closing review brief: verdict first, then seven sections (market overview / themes / capital flows / technicals / drivers & calendar / outlook / sources & definitions), with offline ECharts charts, chart/table toggles, a sticky top section nav, and red-up/green-down colors; machine-validated before delivery, supports same-name overwrite sync to the Library. (Platform: cross-platform; docs: [a-share-review-brief](a-share-review-brief/SKILL.md))
@@ -164,7 +164,7 @@ The `version` field in `SKILL.md` frontmatter is the single source of skill vers
 ├── business-finance-brief/             # Business & finance brief
 ├── git-commitlint/                     # Commit message lint
 ├── junction-skill-repository/          # Link skill repository
-├── llm-selection-report/               # LLM selection report
+├── ai-llm-selection-report/            # AI LLM selection report
 ├── reset-yinxiangbiji-updatedtime/     # Reset Evernote updated time
 ├── sync-model-config/                  # Sync model config
 ├── sync-terminal-proxy/                # Sync terminal proxy

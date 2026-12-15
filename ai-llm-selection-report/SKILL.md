@@ -1,14 +1,14 @@
 ---
-name: llm-selection-report
-version: 1.2.1
-display_name: 大模型选型报告
-display_name_en: LLM Selection Report
+name: ai-llm-selection-report
+version: 2.0.0
+display_name: AI 大模型选型报告
+display_name_en: AI LLM Selection Report
 description: "生成或按季刷新《大模型选型报告》：检索并交叉核验国产主流大模型的能力（SuperCLUE）、官网刊例价与适用场景，先用脚本算清月成本、并列与三层路由，再产出含能力、成本、长上下文三张内联图表的单文件离线 HTML（八章、价格总表、场景卡、带日期来源），交付前必须通过 check_report.py --metrics 的 QUALITY_OK 质检，可同名覆盖同步到资料库。当用户提到「大模型选型报告」「国产大模型横评」「国产大模型对比」「大模型能力价格场景报告」「按季度更新大模型报告」时使用。"
 description_en: "Generate or refresh the LLM Selection Report: research and cross-check mainstream China-market LLMs on capability (SuperCLUE), official list price and fit; compute monthly cost, ties and three-tier routing with bundled scripts before writing; deliver a self-contained single-file HTML report with three inline SVG charts, eight chapters, a price table, scenario cards and dated sources that passes check_report.py --metrics with QUALITY_OK. Use when asked for an LLM selection report, a China-market LLM head-to-head comparison, a capability-price-scenario report, or a quarterly refresh of such a report."
 agent_created: true
 ---
 
-# 大模型选型报告
+# AI 大模型选型报告
 
 ## 用途
 
@@ -16,7 +16,7 @@ agent_created: true
 
 默认样本：8 家厂商、10–12 款在售主力，`as_of` 往前 92 天公开信息。成品是单文件 HTML，离线可开，不依赖 CDN。
 
-**目录约定**：下文 `$SKILL` 代指本技能目录（执行时替换为实际路径，如 `~/.workbuddy/skills/llm-selection-report`）。在工作目录下建 `data/`、`charts/` 放中间产物，最终 HTML 放工作目录根；脚本一律用 `python "$SKILL/scripts/<name>.py"` 调用，不要假设当前目录就是技能目录。
+**目录约定**：下文 `$SKILL` 代指本技能目录（执行时替换为实际路径，如 `~/.workbuddy/skills/ai-llm-selection-report`）。在工作目录下建 `data/`、`charts/` 放中间产物，最终 HTML 放工作目录根；脚本一律用 `python "$SKILL/scripts/<name>.py"` 调用，不要假设当前目录就是技能目录。
 
 **三条顺序不能乱**：先取证再建数据 → 先算指标再出图 → 先过质检再交付。正文数字只认 `data/metrics.json`、`charts/charts.json` 与带日期的来源，脚本算不出来的数字不写。
 

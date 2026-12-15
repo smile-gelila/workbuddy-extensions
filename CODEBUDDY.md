@@ -23,7 +23,7 @@ Two path rules are hard constraints, not preferences; read the owning `SKILL.md`
 
 `sync-model-config` scripts dot-source `sync_helpers.ps1`; `install_models_sync.ps1` writes `sync-config.json`, and the guard task reads only that config (default 3-minute S4U loop, whole-file last-write-wins). `sync-terminal-proxy` scripts dot-source `proxy_helpers.ps1`; `sync_terminal_proxy.ps1` installs `assets/system-proxy.sh` and `assets/powershell-profile.ps1` as standalone files or managed blocks (`# >>> sync-terminal-proxy: <tag> >>>`), removes hardcoded proxy keys from VS Code `terminal.integrated.env.windows` with a JSONC scanner, writes a managed `[http] proxy` block to `~/.gitconfig` and a `Host github.com` `ProxyCommand` block (Git's bundled `connect.exe`, `-H` HTTP or `-S` SOCKS) to `~/.ssh/config` using the current registry snapshot (manual `http.proxy` / applicable `ProxyCommand`/`ProxyJump` are respected with a warning), and backs up changed files under `%USERPROFILE%\.sync-terminal-proxy\backup\`; `-Status` exits 1 on drift (including stale Git/GitHub blocks after a proxy port change), `-DryRun` and `-Status` are non-mutating, and `-Uninstall` does not roll back cleaned VS Code settings. `reset-yinxiangbiji-updatedtime` is a Python CLI with `token/status/scan/apply/rollback` subcommands and CSV rollback logs under `out/`.
 
-Report skills (`ai-brief`, `business-finance-brief`, `llm-selection-report`, `taleb-mind-map`, `a-share-review-brief`) share one pipeline: structured JSON or a template copy + references → a generator or metrics/chart script → self-contained single-file HTML → a check script → optional same-name-overwrite library sync. Their check scripts are the real quality gate; the commit hook only validates messages.
+Report skills (`ai-brief`, `business-finance-brief`, `ai-llm-selection-report`, `taleb-mind-map`, `a-share-review-brief`) share one pipeline: structured JSON or a template copy + references → a generator or metrics/chart script → self-contained single-file HTML → a check script → optional same-name-overwrite library sync. Their check scripts are the real quality gate; the commit hook only validates messages.
 
 ## Commands
 
@@ -94,9 +94,9 @@ python a-share-review-brief/scripts/check_brief.py "A股复盘简报 20261214.ht
 python a-share-review-brief/scripts/selftest.py                                  # SELFTEST_OK
 
 # LLM selection report: metrics -> charts -> HTML -> check
-python llm-selection-report/scripts/compute_metrics.py <models.json> --json-out <metrics.json>
-python llm-selection-report/scripts/render_charts.py <models.json> --out <charts-dir>
-python llm-selection-report/scripts/check_report.py <html> --metrics <metrics.json>   # QUALITY_OK
+python ai-llm-selection-report/scripts/compute_metrics.py <models.json> --json-out <metrics.json>
+python ai-llm-selection-report/scripts/render_charts.py <models.json> --out <charts-dir>
+python ai-llm-selection-report/scripts/check_report.py <html> --metrics <metrics.json>   # QUALITY_OK
 
 # Taleb mind map: edit template copy, then clean/export
 python taleb-mind-map/scripts/clean_html.py <html> --write
