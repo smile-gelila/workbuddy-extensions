@@ -31,6 +31,15 @@ ns = NoteStore.Client(TBinaryProtocol.TBinaryProtocol(transport))
 
 **不要** `from evernote.api.client import EvernoteClient`：该模块 `import oauth2`，而 `python-oauth2` 早已停止维护，在 Python 3.10+ 上无法安装。只用开发者 Token 时完全不需要 OAuth 流程，直接建 Thrift 客户端即可。
 
+**thrift 双后端注意**：`evernote3` 1.25.x 的 wheel 顶层自带一份旧版 `thrift/`（只有 12 个文件，无 `writeBinary`/`readBinary`），与官方 `thrift` 包同名；两者都装时谁后安装谁覆盖同名模块。两份后端的字符串约定不同：
+
+| 后端 | `writeString` | `readString` | `THttpClient` |
+|---|---|---|---|
+| 官方 thrift 0.10–0.16 | 基类 `TProtocol.writeString` 走 str 转换；`TBinaryProtocol` 只实现 `writeBinary`/`readBinary` | 基类返回 str | 有 `self.context`、`using_proxy()`；Python 3.12+ 的 `open()` 因 `key_file/cert_file` 参数被移除而报错 |
+| evernote3 自带旧版 | 直接接受 bytes | 直接返回 bytes | 无 `context`/`using_proxy()`；`open()` 不接受 `timeout` |
+
+而 evernote3 生成的 SDK 固定按旧约定调用（`writeString(x.encode('utf-8'))`、`readString().decode('utf-8')`）。所以 `yx_client.py` 的 `_CompatBinaryProtocol` 用 `hasattr(self, "writeBinary"/"readBinary")` 做能力探测，`_CompatTHttpClient.open` 用 `getattr(self, "context", None)` 兼容两套后端，不依赖安装顺序。
+
 ## Note 的时间字段
 
 | 字段 | 语义 | 谁写 |
@@ -76,6 +85,8 @@ ns.updateNote(token, n)
 | `NoteStore.updateNote(token, note)` | 更新，见上 |
 
 `NoteFilter()` 各字段留空即匹配全部笔记；`ascending=False` 按更新时间倒序。
+
+**分页一致性**：`findNotesMetadata` 只有 offset 游标。扫描期间有笔记被更新时，它会跳到按更新时间排序的头部，导致后续页 offset 漂移、同一 guid 在两页重复出现（此时 `totalNotes` 往往不变），从而静默漏掉另一条。`iter_note_meta` 先收集完整快照，同时校验每页 `totalNotes` 一致且 guid 无重复；任一不满足就丢弃本轮重来（最多 `max_restarts=3` 轮），仍不稳定则报错而不是返回不完整结果。
 
 ## 错误码（EDAMErrorCode）
 

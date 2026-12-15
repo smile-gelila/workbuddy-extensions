@@ -29,42 +29,60 @@ AUTH_ERROR_CODES = (3, 8, 9)
 
 
 class _CompatBinaryProtocol(TBinaryProtocol.TBinaryProtocol):
-    """兼容 evernote3 SDK 与 thrift>=0.9.3,<0.17：SDK 会把字符串 encode 成 bytes
-    再传给 writeString，而新版 thrift 的 writeString 只接受 str。"""
+    """同时兼容两套 thrift 后端：
+
+    1. 官方 thrift 0.10–0.16：TBinaryProtocol 只实现 writeBinary/readBinary
+       （writeString/readString 在基类里走 str↔bytes 转换），而 evernote3 SDK
+       仍按旧协议把字符串 encode 成 bytes 传给 writeString、并对 readString 的
+       返回值再 .decode('utf-8') → 需要垫片把字节原样透传。
+    2. evernote3 wheel 自带的旧版 thrift（会覆盖/顶替官方 thrift 的同名模块）：
+       writeString 本身就接受 bytes、readString 直接返回 bytes，没有
+       writeBinary/readBinary → 原样委托给父类即可。
+
+    只按方法是否存在做能力探测，不依赖具体版本号。
+    """
 
     def writeString(self, value):
-        if isinstance(value, bytes):
+        if isinstance(value, bytes) and hasattr(self, "writeBinary"):
             self.writeBinary(value)
         else:
             super().writeString(value)
 
     def readString(self):
-        # evernote3 SDK 会对绝大多数字符串自行 .decode('utf-8')
-        return self.readBinary()
+        # 官方 thrift 用 readBinary 取原始字节；旧版 thrift 的 readString 本身返回 bytes。
+        if hasattr(self, "readBinary"):
+            return self.readBinary()
+        return super().readString()
 
 
 class _CompatTHttpClient(THttpClient.THttpClient):
-    """Python 3.12+ 移除了 HTTPSConnection 的 key_file/cert_file 参数。
+    """适配官方 thrift 0.16 与 evernote3 自带旧版 thrift 两种 THttpClient。
+
+    - 官方 thrift 0.16 的 open() 在 Python 3.12+ 会因 key_file/cert_file 参数被移除而报错；
+    - 旧版 thrift 的 open() 不接受 timeout，也没有 self.context / using_proxy()。
 
     注意：thrift 的 THttpClient 没有公开的连接对象访问器，下面不得不使用
     name-mangled 私有成员（_THttpClient__http / _THttpClient__timeout）。
     这些成员属于 thrift 内部实现，升级 thrift 时必须重新验证；已将版本
     锁定在 <0.17 以降低漂移风险。其余配置（setTimeout / setCustomHeaders /
-    using_proxy）均走公开 API。
+    using_proxy）均走公开 API 或能力探测。
     """
 
     def open(self):
         if self.scheme != "https":
             return super().open()
-        self._THttpClient__http = http.client.HTTPSConnection(
-            self.host,
-            self.port,
-            timeout=self._THttpClient__timeout,
-            context=self.context,
-        )
-        if self.using_proxy():
+        kwargs = {}
+        timeout = getattr(self, "_THttpClient__timeout", None)
+        if timeout is not None:
+            kwargs["timeout"] = timeout
+        context = getattr(self, "context", None)
+        if context is not None:
+            kwargs["context"] = context
+        self._THttpClient__http = http.client.HTTPSConnection(self.host, self.port, **kwargs)
+        using_proxy = getattr(self, "using_proxy", None)
+        if callable(using_proxy) and using_proxy():
             headers = {}
-            if self.proxy_auth:
+            if getattr(self, "proxy_auth", None):
                 headers["Proxy-Authorization"] = self.proxy_auth
             self._THttpClient__http.set_tunnel(self.realhost, self.realport, headers)
 
@@ -75,19 +93,40 @@ from evernote.edam.notestore.ttypes import NoteFilter, NotesMetadataResultSpec
 from evernote.edam.userstore import UserStore
 
 
-def _service_host():
-    """默认生产域名；设置 YX_SANDBOX=1 可切沙盒，YX_SERVICE_HOST 可显式覆盖。"""
-    if (os.environ.get("YX_SANDBOX") or "").strip().lower() in ("1", "true", "yes"):
-        return "sandbox.yinxiang.com"
-    return (os.environ.get("YX_SERVICE_HOST") or "").strip() or "app.yinxiang.com"
-
-
-SERVICE_HOST = _service_host()
 CONFIG_PATH = os.path.join(
     os.environ.get("APPDATA") or os.path.expanduser("~"),
     "YinxiangTools",
     "config.json",
 )
+
+
+def _saved_service_host():
+    """读取 token --set 时持久化的服务域名；配置文件损坏或内容异常时忽略。"""
+    if not os.path.exists(CONFIG_PATH):
+        return ""
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            host = (json.load(f) or {}).get("service_host") or ""
+    except Exception:
+        return ""
+    host = host.strip()
+    if host and not any(c in host for c in "/\\") and not any(c.isspace() for c in host):
+        return host
+    return ""
+
+
+def _service_host():
+    """优先级：YX_SANDBOX=1 > YX_SERVICE_HOST > 配置里保存的 service_host > 生产域名。"""
+    if (os.environ.get("YX_SANDBOX") or "").strip().lower() in ("1", "true", "yes"):
+        return "sandbox.yinxiang.com"
+    return (
+        (os.environ.get("YX_SERVICE_HOST") or "").strip()
+        or _saved_service_host()
+        or "app.yinxiang.com"
+    )
+
+
+SERVICE_HOST = _service_host()
 
 
 # ------------------------------------------------------------------ token
@@ -211,6 +250,13 @@ def call(fn, *args, tries=6, quiet=False, **kwargs):
     raise last
 
 
+def is_rate_limited(exc):
+    """是否为服务端限流异常。限流请求不会被执行，无需回查提交状态。"""
+    return isinstance(exc, EDAMSystemException) and (
+        getattr(exc, "errorCode", None) == EDAMErrorCode.RATE_LIMIT_REACHED
+    )
+
+
 def is_retryable(exc):
     """只有传输异常与可退避的系统异常才允许重试；鉴权/参数错误一律不重试。"""
     if isinstance(exc, AuthError):
@@ -256,7 +302,9 @@ def iter_note_meta(ns, token, page=100, on_page=None, max_restarts=3):
         includeUpdateSequenceNum=True,
     )
     for _ in range(max_restarts):
-        seen = []
+        # 以 guid 去重：扫描期间有笔记被更新时，它会跳到列表头部，导致 offset 漂移、
+        # 同一条笔记在两页里重复出现（totalNotes 不变也能被这里识破）。
+        seen = {}
         offset = 0
         total = None
         stable = True
@@ -271,12 +319,18 @@ def iter_note_meta(ns, token, page=100, on_page=None, max_restarts=3):
             notes = res.notes or []
             if on_page:
                 on_page(offset, len(notes), total)
-            seen.extend(notes)
+            for n in notes:
+                if n.guid in seen:
+                    stable = False
+                    break
+                seen[n.guid] = n
+            if not stable:
+                break
             offset += len(notes)
             if not notes or offset >= total:
                 break
         if stable and len(seen) == total:
-            for n in seen:
+            for n in seen.values():
                 yield n
             return
     raise RuntimeError("分页期间笔记集合持续变化，重试多次仍不稳定；请稍后重新 scan，避免漏扫。")
@@ -288,6 +342,15 @@ def ms_to_str(ms):
         return ""
     # 显式 UTC：显示格式不随运行机器的本地时区漂移；主路径仍一律使用毫秒整数。
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def ms_to_local_str(ms):
+    """本机时区可读时间（带 UTC 偏移），仅用于终端预览；CSV 仍用 ms_to_str 的 UTC。"""
+    if not ms:
+        return ""
+    dt = datetime.fromtimestamp(ms / 1000, tz=timezone.utc).astimezone()
+    off = dt.strftime("%z") or "+0000"
+    return f"{dt.strftime('%Y-%m-%d %H:%M:%S')} UTC{off[:3]}:{off[3:]}"
 
 
 def str_to_ms(s):

@@ -1,2 +1,4 @@
 evernote3>=1.25,<1.26
 thrift>=0.9.3,<0.17
+# 说明：evernote3 的 wheel 顶层自带旧版 thrift/，与官方 thrift 包同名、安装顺序不同会互相覆盖。
+# yx_client.py 已按能力探测同时兼容两套后端；升级任一版本后请运行 python tests/test_offline.py 验证。
