@@ -6,7 +6,7 @@ This file provides guidance to CodeBuddy Code when working in this repository.
 
 This repository is the single source of truth for WorkBuddy/CodeBuddy extensions: 1 tool (`git-commitlint`) and 9 skills. Local skill directories are not edited directly; on Windows they are NTFS junctions created by `junction-skill-repository/scripts/link_skills.py`. On other platforms the same script falls back to directory symlinks; on non-NTFS volumes a manual copy must be re-synced by hand.
 
-`README.md` is the user-facing index; this file is the agent-facing guide. Keep both aligned when the repository shape or workflows change.
+`README.md` (English) and `README_CN.md` (Chinese) are the user-facing indexes; this file is the agent-facing guide. Keep all three aligned when the repository shape or workflows change.
 
 There is no root build system, package manifest, lint aggregator, or test runner. Each extension directory is self-contained:
 
@@ -135,5 +135,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File sync-model-config\scripts\no
 
 1. Edit `SKILL.md` plus the relevant assets/references/scripts; bump `version` in frontmatter (patch for wording, minor for new capability/parameter/branch, major for output/layout/invocation change).
 2. Run that skill's own check or selftest. For report skills, validate the generated HTML before delivery; `REPORT_OK` / `CHECK_OK` / `QUALITY_OK` / `BRIEF_OK` / `SELFTEST_OK` are expected markers.
-3. If adding a skill, update the README count, skill table, and directory tree; create `SKILL.md` with `version: 1.0.0`, preview the junction with `--only <new-skill> --dry-run`, then commit as `feat(<skill>): ...`.
+3. If adding a skill, update the README count, skill list, and directory tree in both `README.md` and `README_CN.md`; create `SKILL.md` with `version: 1.0.0`, preview the junction with `--only <new-skill> --dry-run`, then commit as `feat(<skill>): ...`.
 4. Never commit generated reports or `out/`; `assets/` templates/examples are source. Never commit any `models.json` containing `apiKey`.
