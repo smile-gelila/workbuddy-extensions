@@ -3,7 +3,7 @@
   把多个应用的 models.json 统一链接到云同步目录中的同一份实体文件，并注册断链守护任务。
 
 .DESCRIPTION
-  执行顺序固定为：权限门槛（真实符号链接能力预检，支持开发者模式免提权）→ 链接预检 → 备份 → 内容归一（对象结构）→ 建链接 → 注册守护 → 验收。
+  执行顺序固定为：权限门槛（真实符号链接能力预检，支持开发者模式免提权）→ 链接预检 → 备份 → 内容归一（对象结构）→ 建链接（自动创建缺失的父目录）→ 写配置 → 注册守护 → 验收。
   权限门槛在任何目录创建/日志/备份之前完成，失败即中止且不改动任何文件。
   任一步失败只做「尽力回滚被替换的单个本地链接」，不做全量回滚；失败时以 PARTIAL 状态落盘并非零退出，详见日志。
 
@@ -269,6 +269,11 @@ foreach ($p in $links) {
         Write-Log "$n : 本地文件已移入备份"
       }
     }
+    $parentDir = Split-Path $p -Parent
+    if ($parentDir -and -not (Test-Path -LiteralPath $parentDir)) {
+      New-Item -ItemType Directory -Force -Path $parentDir | Out-Null
+      Write-Log "$n : 已创建父目录 $parentDir"
+    }
     if (-not (Install-Link $p $target $n)) { throw '符号链接创建失败（多次重试）' }
     $chk = Get-Item -LiteralPath $p -Force
     if ((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash -ne $hTarget) { throw '链接读取内容与目标不一致' }
@@ -286,7 +291,7 @@ foreach ($p in $links) {
 
 # --- 5. 写守护配置 ---
 $cfg = [pscustomobject]@{
-  version       = '1.6.0'
+  version       = '1.7.0'
   taskName      = $TaskName
   guardPath     = $guardPath
   syncDir       = $SyncDir

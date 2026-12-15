@@ -98,6 +98,13 @@ function New-BackupDir([string]$tag) {
   return $d
 }
 
+function Ensure-ParentDir([string]$p) {
+  $parent = Split-Path $p -Parent
+  if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+    New-Item -ItemType Directory -Force -Path $parent | Out-Null
+  }
+}
+
 # 结构合规：容器必须是对象结构 {"models":[...]}（与 normalize 共用 sync_helpers.ps1 的校验）。
 # 裸数组就地包一层，用字符串拼接而不是 ConvertFrom-Json，既不解析内容也不打印密钥。
 function Repair-Structure([string]$p) {
@@ -154,6 +161,7 @@ function Limit-Backups {
 
 foreach ($link in $linkList) {
   $name = Split-Path (Split-Path $link -Parent) -Leaf
+  $movedBackup = $null
   try {
     # 不用 Test-Path：悬空链接必须按重解析点识别
     $li           = Get-ItemForce $link
@@ -177,6 +185,7 @@ foreach ($link in $linkList) {
     }
 
     if (-not $linkExists -and $targetExists) {
+      Ensure-ParentDir $link
       Remove-ReparsePoint $link | Out-Null
       New-Item -ItemType SymbolicLink -Path $link -Target $target -Force | Out-Null
       Write-Log "$name : FIXED 链接缺失，已重建"
@@ -188,8 +197,11 @@ foreach ($link in $linkList) {
     if (-not $targetExists) {
       $bk = New-BackupDir $name
       Copy-Item -LiteralPath $link -Destination $target -Force
-      Move-Item -LiteralPath $link -Destination (Join-Path $bk 'local-real-file.json') -Force
+      $localBackup = Join-Path $bk 'local-real-file.json'
+      Move-Item -LiteralPath $link -Destination $localBackup -Force
+      $movedBackup = $localBackup
       Remove-ReparsePoint $link | Out-Null
+      Ensure-ParentDir $link
       New-Item -ItemType SymbolicLink -Path $link -Target $target -Force | Out-Null
       Write-Log "$name : REBUILT 已用本地内容建立目标并重建链接"
       continue
@@ -213,13 +225,23 @@ foreach ($link in $linkList) {
       Write-Log "$name : PULL 目标较新或同刻，保留目标内容"
     }
 
-    Move-Item -LiteralPath $link -Destination (Join-Path $bk 'local-real-file.json') -Force
+    $localBackup = Join-Path $bk 'local-real-file.json'
+    Move-Item -LiteralPath $link -Destination $localBackup -Force
+    $movedBackup = $localBackup
     Remove-ReparsePoint $link | Out-Null
+    Ensure-ParentDir $link
     New-Item -ItemType SymbolicLink -Path $link -Target $target -Force | Out-Null
     Write-Log "$name : RELINKED 已重建符号链接"
   }
   catch {
     Write-Log ("$name : ERROR " + $_.Exception.Message)
+    if ($movedBackup -and (Test-Path -LiteralPath $movedBackup) -and -not (Get-ItemForce $link)) {
+      try {
+        Move-Item -LiteralPath $movedBackup -Destination $link -Force
+        Write-Log "$name : ROLLBACK 重建链接失败，已把本地实体文件放回原位"
+      }
+      catch { Write-Log ("$name : ROLLBACK 失败 " + $_.Exception.Message) }
+    }
     $script:failed++
   }
 }
@@ -227,10 +249,11 @@ foreach ($link in $linkList) {
 # 结构合规自愈：目标文件必须是对象结构 {"models":[...]}，是裸数组就当场归一
 try { Repair-Structure $target } catch { Write-Log ('STRUCT ERROR ' + $_.Exception.Message); $script:failed++ }
 
-# 心跳：日志长期缺失或停更，说明任务未在运行
+# 心跳：日志长期缺失或停更，说明任务未在运行；目标缺失时悬空链接不算正常
+$targetOk = $null -ne (Get-ItemForce $target)
 $okCount = 0
 foreach ($hp in $linkList) {
-  if (Test-IsReparsePoint -Item (Get-ItemForce $hp)) { $okCount++ }
+  if ($targetOk -and (Test-IsReparsePoint -Item (Get-ItemForce $hp))) { $okCount++ }
 }
 Write-Log ("HEARTBEAT 链接正常 " + $okCount + "/" + $linkList.Count)
 if ($linkList.Count -eq 0) {

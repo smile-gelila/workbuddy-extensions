@@ -4,12 +4,14 @@
 
 .DESCRIPTION
   按 install_models_sync.ps1 写下的 sync-config.json 逆操作：
-    1. 从配置读取 taskName，停掉计划任务再注销；非管理员无法删任务时明确记为失败，不计为成功
+    0. 前置门槛：任务仍存在而当前不是管理员会话时，在任何改动之前中止（TASK 未删除，退出码 2），
+       避免删掉配置却留下继续指向它的计划任务
+    1. 从配置读取 taskName，停掉计划任务再注销
     2. 每个链接路径：把云盘目标的内容复制成独立实体文件，替换掉符号链接（含悬空链接的判断与清理）
     3. 卸载后校验每个路径都没有重解析点残留
-    4. 清理本地 sync-config.json / guard.log / install-result.log / backup\（可用 -KeepBackup 保留快照）
+    4. 清理本地 sync-config.json / guard.log / install-result.log / normalize.log / backup\（可用 -KeepBackup 保留快照）
   云盘里的目标文件保持不动，可继续被其他设备使用。删除是永久删除，不走回收站。
-  执行过程落盘到同目录的 uninstall-result.log，作为本次卸载的审计记录。
+  执行过程落盘到同目录的 uninstall-result.log（保留作审计记录），不随清理删除。
 
 .PARAMETER ConfigPath
   守护配置 JSON 路径，默认 %USERPROFILE%\.workbuddy\sync\sync-config.json。
@@ -72,6 +74,19 @@ $target = [string]$cfg.target
 $links  = @($cfg.links)
 # 任务名：显式 -TaskName > 配置 taskName > 兼容旧配置的默认值；并把结果写回配置，供升级迁移
 $taskName = Get-EffectiveTaskName $cfg $TaskName $PSBoundParameters.ContainsKey('TaskName')
+Write-Log ("目标文件: " + $target)
+Write-Log ("任务名: " + $taskName)
+Write-Log ("待还原: " + ($links -join ', '))
+
+# --- 0. 前置门槛：任务仍存在时必须由管理员运行，且早于任何改动（配置写回、任务、链接、清理）---
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$taskExists = $false
+try { $null = Get-ScheduledTask -TaskName $taskName -ErrorAction Stop; $taskExists = $true } catch { $taskExists = $false }
+if ($taskExists -and (-not $isAdmin)) {
+  Write-Log 'TASK 未删除：当前不是管理员会话，无法注销计划任务；本次未做任何改动，请改用管理员终端重跑卸载'
+  exit 2
+}
+
 if (($cfg.PSObject.Properties.Name -notcontains 'taskName') -or ([string]$cfg.taskName -ne $taskName)) {
   try {
     $cfg | Add-Member -NotePropertyName 'taskName' -NotePropertyValue $taskName -Force
@@ -80,37 +95,26 @@ if (($cfg.PSObject.Properties.Name -notcontains 'taskName') -or ([string]$cfg.ta
   }
   catch { Write-Log ('CONFIG 写回 taskName 失败：' + $_.Exception.Message); $failed++ }
 }
-Write-Log ("目标文件: " + $target)
-Write-Log ("任务名: " + $taskName)
-Write-Log ("待还原: " + ($links -join ', '))
 
-# --- 1. 停任务并注销（任务以最高权限注册，非管理员删不掉，必须如实记为失败）---
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin) {
-  Write-Log 'TASK 未删除：当前不是管理员会话，无法注销计划任务；本次不计为成功'
-  $failed++
+# --- 1. 停任务并注销 ---
+if (-not $taskExists) {
+  Write-Log ("TASK 不存在，跳过注销：" + $taskName)
 }
 else {
   try {
-    $t = Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
-    try {
-      Stop-ScheduledTask -TaskName $taskName -ErrorAction Stop
-      Write-Log ("TASK 已停止 " + $taskName)
-    }
-    catch {
-      Write-Log ("TASK 停止失败（继续尝试注销）: " + $_.Exception.Message)
-    }
-    try {
-      Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction Stop
-      Write-Log ("TASK 已注销 " + $taskName)
-    }
-    catch {
-      $failed++
-      Write-Log ("TASK 注销失败: " + $_.Exception.Message)
-    }
+    Stop-ScheduledTask -TaskName $taskName -ErrorAction Stop
+    Write-Log ("TASK 已停止 " + $taskName)
   }
   catch {
-    Write-Log ("TASK 不存在，跳过注销：" + $taskName)
+    Write-Log ("TASK 停止失败（继续尝试注销）: " + $_.Exception.Message)
+  }
+  try {
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction Stop
+    Write-Log ("TASK 已注销 " + $taskName)
+  }
+  catch {
+    $failed++
+    Write-Log ("TASK 注销失败: " + $_.Exception.Message)
   }
 }
 
@@ -158,8 +162,8 @@ foreach ($link in $links) {
   }
 }
 
-# --- 4. 清理本地配置与日志；云盘目标文件按文档保留 ---
-foreach ($f in @($ConfigPath, (Join-Path $syncDir 'guard.log'), (Join-Path $syncDir 'install-result.log'))) {
+# --- 4. 清理本地配置与日志；云盘目标文件与 uninstall-result.log 保留 ---
+foreach ($f in @($ConfigPath, (Join-Path $syncDir 'guard.log'), (Join-Path $syncDir 'install-result.log'), (Join-Path $syncDir 'normalize.log'))) {
   if (Test-Path -LiteralPath $f) {
     try {
       Remove-Item -LiteralPath $f -Force -ErrorAction Stop

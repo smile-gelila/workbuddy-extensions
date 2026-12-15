@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  纯 PowerShell 断言测试（不依赖 Pester），覆盖本轮整改的关键回归点。
+  纯 PowerShell 断言测试（不依赖 Pester），覆盖关键回归点与版本一致性。
 
 .DESCRIPTION
   只做内存计算、源码静态断言与共享函数直测；不创建符号链接、不注册计划任务、
@@ -112,8 +112,25 @@ Assert-True ($uninstSrc -match 'VERIFY .*仍有链接残留') 'uninstall 卸载�
 Assert-True ($uninstSrc -match 'KeepBackup') 'uninstall 实现 -KeepBackup'
 Assert-True ($uninstSrc -match 'uninstall-result\.log') 'uninstall 落盘日志'
 Assert-True ($uninstSrc -match 'Test-IsReparsePoint') 'uninstall 用重解析点判断（含悬空链接）'
-Assert-True ($uninstSrc -match 'TASK 未删除') 'uninstall 非管理员时明确报告任务未删且计失败'
+Assert-True ($uninstSrc -match 'TASK 未删除') 'uninstall 非管理员时明确报告任务未删并中止'
 Assert-True ($uninstSrc -match 'Remove-Item -LiteralPath \$ConfigPath|Remove-Item -LiteralPath \$f') 'uninstall 清理本地配置/日志'
+
+Write-Host '--- 8. 版本一致与健壮性加固 ---'
+$skillMd = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\SKILL.md') -Raw -Encoding UTF8
+$mVer    = [regex]::Match($skillMd, '(?m)^version:\s*(\S+)\s*$')
+$mCfgVer = [regex]::Match($installSrc, "version\s*=\s*'([^']+)'")
+Assert-True ($mVer.Success -and $mCfgVer.Success -and ($mVer.Groups[1].Value -eq $mCfgVer.Groups[1].Value)) 'SKILL.md 版本与脚本写入的配置版本一致'
+Assert-True ($skillMd -match '(?m)^description:\s*"') 'SKILL.md frontmatter 带 description'
+Assert-True ($installSrc -match 'New-Item -ItemType Directory -Force -Path \$parentDir') 'install 在建链接前自动创建缺失的父目录'
+Assert-True ($guardSrc -match 'function Ensure-ParentDir') 'guard 提供父目录自动创建函数'
+Assert-True ($guardSrc -match '\$movedBackup = \$localBackup') 'guard 记录已移走的本地实体文件以便回滚'
+Assert-True ($guardSrc -match 'ROLLBACK 重建链接失败，已把本地实体文件放回原位') 'guard 重建链接失败时回滚本地实体文件'
+Assert-True ($guardSrc -match 'if \(\$targetOk -and \(Test-IsReparsePoint') 'guard 心跳只统计目标存在的有效链接'
+$adminIdx = $uninstSrc.IndexOf('TASK 未删除')
+$writeIdx = $uninstSrc.IndexOf("Add-Member -NotePropertyName 'taskName'")
+Assert-True ($adminIdx -ge 0 -and $writeIdx -gt $adminIdx) 'uninstall 非管理员有任务时早于配置写回/停任务即中止'
+Assert-True ($uninstSrc -match '本次未做任何改动') 'uninstall 非管理员中止时不做任何改动'
+Assert-True ($uninstSrc -match 'normalize\.log') 'uninstall 清理 normalize.log'
 
 Write-Host ("=== TESTS passed=" + $script:passed + " failed=" + $script:failed + " ===")
 if ($script:failed -gt 0) { exit 1 }
