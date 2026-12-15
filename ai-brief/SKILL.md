@@ -6,7 +6,6 @@ display_name_en: AI Brief
 description: "生成 人工智能简报（近半月 / 近 N 日 / 自定义区间）：多源检索统计窗口内的 AI 要闻，按事件影响力 40%、行业关注度 25%、时效性 15%、传播热度 20% 四维加权评分，去重排序后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML，交付前跑结构校验，并可同名覆盖同步到资料库。当用户提到 人工智能简报、AI 简报 时使用。"
 description_en: "Generate AI Brief reports (last half month / last N days / custom range): multi-source retrieval of AI news within the statistical window, four-dimension weighted scoring (event impact 40%, industry attention 25%, timeliness 15%, buzz 20%), deduplication and ranking down to at most 64 items, output as a responsive single-file HTML with sector distribution and key timeline points, structural validation before delivery, and same-name overwrite sync to the library. Use when the user mentions AI Brief or 人工智能简报."
 agent_created: true
-junction_disabled: true
 ---
 
 # 人工智能简报
