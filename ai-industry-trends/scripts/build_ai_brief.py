@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""人工智能简报 · 单文件 HTML 渲染器
+"""AI 产业动态 · 单文件 HTML 渲染器
 
 把 ai_brief.json（条目 + 关键时点）渲染成零外部依赖的响应式报告。
 四维评分（影响力 40% / 关注度 25% / 时效性 15% / 热度 20%）合成综合热度，
@@ -9,7 +9,7 @@
     python build_ai_brief.py --data ai_brief.json --days 15
     python build_ai_brief.py --data ai_brief.json --start 2026-11-30 --end 2026-12-14
     python build_ai_brief.py --data ai_brief.json --days 15 --dry
-输出：人工智能简报 20261214.html（文件名取统计窗口截止日）
+输出：AI 产业动态 20261214.html（文件名取统计窗口截止日）
 """
 import argparse
 import datetime
@@ -102,8 +102,8 @@ def main():
         label = "近一月"
     else:
         label = "近%d日" % days
-    title = "人工智能简报"
-    filename = "人工智能简报 %04d%02d%02d.html" % (end.year, end.month, end.day)
+    title = "AI 产业动态"
+    filename = "AI 产业动态 %04d%02d%02d.html" % (end.year, end.month, end.day)
     now_hms = "%02d:%02d:%02d" % (end.hour, end.minute, end.second)
     now_full = "%d年%d月%d日 %s" % (end.year, end.month, end.day, now_hms)
     period_val = "%s — %s" % (cn_date(start.date(), True), cn_date(end.date()))
@@ -488,7 +488,7 @@ footer b{color:var(--ink2);font-weight:600}
 
 <header class="hero">
   <div class="wrap">
-    <div class="kicker">AI Brief · {days}-Day Rolling</div>
+    <div class="kicker">AI Industry Trends · {days}-Day Rolling</div>
     <h1>{title}</h1>
     <p class="sub"><span class="line">{label} · 全球 AI 要闻精选。</span><span class="line">从事件影响力、行业关注度、时效性与传播热度四个维度加权评分，去重后保留 {total} 条，<span class="nw">按热点价值从高到低排列。</span></span></p>
     <div class="hmeta">

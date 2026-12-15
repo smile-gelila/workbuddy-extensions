@@ -1,23 +1,23 @@
 ---
-name: ai-brief
-version: 1.1.2
-display_name: 人工智能简报
-display_name_en: AI Brief
-description: "生成 人工智能简报（近半月 / 近 N 日 / 自定义区间）：多源检索统计窗口内的 AI 要闻，按事件影响力 40%、行业关注度 25%、时效性 15%、传播热度 20% 四维加权评分，去重排序后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML，交付前跑结构校验，并可同名覆盖同步到资料库。当用户提到 人工智能简报、AI 简报 时使用。"
-description_en: "Generate AI Brief reports (last half month / last N days / custom range): multi-source retrieval of AI news within the statistical window, four-dimension weighted scoring (event impact 40%, industry attention 25%, timeliness 15%, buzz 20%), deduplication and ranking down to at most 64 items, output as a responsive single-file HTML with sector distribution and key timeline points, structural validation before delivery, and same-name overwrite sync to the library. Use when the user mentions AI Brief or 人工智能简报."
+name: ai-industry-trends
+version: 2.0.0
+display_name: AI 产业动态
+display_name_en: AI Industry Trends
+description: "生成 AI 产业动态（近半月 / 近 N 日 / 自定义区间）：多源检索统计窗口内的 AI 产业要闻，按事件影响力 40%、行业关注度 25%、时效性 15%、传播热度 20% 四维加权评分，去重排序后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML，交付前跑结构校验，并可同名覆盖同步到资料库。当用户提到 AI 产业动态、AI 行业动态、AI 简报 时使用。"
+description_en: "Generate AI Industry Trends reports (last half month / last N days / custom range): multi-source retrieval of AI industry news within the statistical window, four-dimension weighted scoring (event impact 40%, industry attention 25%, timeliness 15%, buzz 20%), deduplication and ranking down to at most 64 items, output as a responsive single-file HTML with sector distribution and key timeline points, structural validation before delivery, and same-name overwrite sync to the library. Use when the user mentions AI Industry Trends or AI news briefs."
 agent_created: true
 ---
 
-# 人工智能简报
+# AI 产业动态
 
 把「检索 → 四维评分 → 排序去重 → 渲染 → 校验 → 归档」固化成一条可复现的流水线，产出可离线打开的单文件 HTML。
 核心原则：**每个数字都要能在原文找到，不编造参数、金额、基准分与链接。**
 
 ## 何时使用
 
-- 用户要求「人工智能简报 / AI 简报」
+- 用户要求「AI 产业动态 / AI 简报」
 - 用户给定起止日期，或说「最近 15 天」「这个月」的 AI 行业动态
-- 延续已有的 AI 简报体系，在其上改条目、补时点、更新数据
+- 延续已有的 AI 产业动态体系，在其上改条目、补时点、更新数据
 - 需要把成稿覆盖同步到资料库，保持同名条目只有一个
 
 ## 参数
@@ -31,7 +31,7 @@ agent_created: true
 
 跨度规则（自定义区间的文件名标签，近似分桶，仅作展示；具名预设仍以上表为准）：窗口跨度 ≤1 天记「日报」，≤9 天记「近N日」，≤20 天记「近半月」，≤45 天记「近一月」，更长则记「近N日」。标签不改变实际统计窗口，窗口仍以 `--start` / `--end` 为准。
 
-文件名取**统计窗口截止日**：`人工智能简报 20261214.html`，各段用空格分隔，不用下划线。
+文件名取**统计窗口截止日**：`AI 产业动态 20261214.html`，各段用空格分隔，不用下划线。
 窗口终点就是「数据截至」，不要写成当天 23:59（除非真的在那个时刻之后运行）。
 
 ## 工作流
@@ -75,7 +75,7 @@ python scripts/build_ai_brief.py --data assets/ai_brief.example.json \
 ### 第 4 步 · 渲染
 
 ```bash
-SKILL_DIR="<本技能目录>"   # 如 ~/.workbuddy/skills/ai-brief
+SKILL_DIR="<本技能目录>"   # 如 ~/.workbuddy/skills/ai-industry-trends
 python "$SKILL_DIR/scripts/build_ai_brief.py" --data ./ai_brief.json --days 15 --out-dir .
 ```
 
@@ -98,7 +98,7 @@ python "$SKILL_DIR/scripts/build_ai_brief.py" --data ./ai_brief.json --days 15 -
 python "$SKILL_DIR/scripts/check_ai_brief.py" "<产物>.html"
 ```
 
-必须 `CHECK_OK`。ERROR 一律必修，覆盖：缺 DOCTYPE / 内联样式、标题不含「人工智能简报」、引用外链 CSS/JS/图片、卡片数为 0 或超过 64、锚点重复或编号不连续、分级标记或标题/时间/来源/摘要/热点价值/原文链接数量与卡片数不符、非七类 `data-cat`、空字段、原文链接非绝对地址或为占位/搜索页、缺「数据截至」。占位域名、搜索页、首页这三类链接在第 4 步渲染时就会被 build 拒绝，不要指望靠校验兜底。WARN 逐条判断，重点看「S 级为 0」「S 级超过 10 条」「S+A 占比偏离 12%—45%」。
+必须 `CHECK_OK`。ERROR 一律必修，覆盖：缺 DOCTYPE / 内联样式、标题不含「AI 产业动态」、引用外链 CSS/JS/图片、卡片数为 0 或超过 64、锚点重复或编号不连续、分级标记或标题/时间/来源/摘要/热点价值/原文链接数量与卡片数不符、非七类 `data-cat`、空字段、原文链接非绝对地址或为占位/搜索页、缺「数据截至」。占位域名、搜索页、首页这三类链接在第 4 步渲染时就会被 build 拒绝，不要指望靠校验兜底。WARN 逐条判断，重点看「S 级为 0」「S 级超过 10 条」「S+A 占比偏离 12%—45%」。
 
 再做人工复核：
 
@@ -146,7 +146,7 @@ Windows PowerShell 下用 `Get-ChildItem -Recurse -Filter import_html.py "$HOME\
 ## 文件结构
 
 ```
-ai-brief/
+ai-industry-trends/
 ├── SKILL.md
 ├── scripts/
 │   ├── build_ai_brief.py   # ai_brief.json → 单文件 HTML

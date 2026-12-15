@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""人工智能简报 · 交付前结构校验
+"""AI 产业动态 · 交付前结构校验
 
 用法：
-    python check_ai_brief.py "人工智能简报 20261214.html"
+    python check_ai_brief.py "AI 产业动态 20261214.html"
 
 检查：卡片数量与锚点、七分类白名单、必填字段、占位链接、外部资源引用、
 热点前五跳转、分级分布是否异常。全部通过输出 CHECK_OK，否则 CHECK_FAIL。
@@ -32,8 +32,8 @@ def main():
 
     if "<!DOCTYPE html>" not in h:
         errors.append("缺少 DOCTYPE")
-    if not re.search(r"<title>[^<]*人工智能简报", h):
-        errors.append("标题不含「人工智能简报」")
+    if not re.search(r"<title>[^<]*AI 产业动态", h):
+        errors.append("标题不含「AI 产业动态」")
     if "<style>" not in h:
         errors.append("缺少内联样式")
     if re.search(r'<link[^>]+rel=["\']stylesheet', h, re.I):

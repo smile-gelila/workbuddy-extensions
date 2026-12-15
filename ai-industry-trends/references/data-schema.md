@@ -61,7 +61,7 @@
 
 ## 输出
 
-- 文件名：`人工智能简报 {窗口截止日YYYYMMDD}.html`
+- 文件名：`AI 产业动态 {窗口截止日YYYYMMDD}.html`
 - 同目录写一份同名 `.json` 数据副本（`--no-emit-data` 可关闭），便于改一条后重渲染
 - 单文件 HTML，CSS/JS 内联，不引外部字体、CDN、图片
 - 成功时最后一行打印 `REPORT_OK {json}`，含 `file`、`total`、`tiers`、`sa_ratio`、`categories`、`sources`、`dropped_duplicates`

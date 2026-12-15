@@ -145,7 +145,7 @@ a-share-review/
 └── scripts/
     ├── check_brief.py         # 交付前机器校验（PASS + BRIEF_OK）
     ├── selftest.py            # 校验脚本自测（SELFTEST_OK，11 个用例）
-    └── sync_to_library.py     # 同名检测 + 覆盖式同步（与 ai-brief / business-finance-brief 同源）
+    └── sync_to_library.py     # 同名检测 + 覆盖式同步（与 ai-industry-trends / business-finance-brief 同源）
 ```
 
 改过 `check_brief.py` 或模板后，跑 `python "$SKILL_DIR/scripts/selftest.py"` 与 `python "$SKILL_DIR/scripts/check_brief.py" "$SKILL_DIR/assets/template.html"`。
