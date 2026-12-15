@@ -81,9 +81,9 @@
 
 - **塔勒布的思想地图** — 把塔勒布七部中文版著作串成一条思想链（五步收束 → 七部原著推进路线 → 七部译作观点与论据 → 全链收束）；输出单文件响应式 HTML，按需导出公众号内联版，并支持同名覆盖同步资料库。（平台：跨平台；文档：[taleb-mind-map](taleb-mind-map/SKILL.md)）
 - **AI 大模型选型报告** — 生成或按季度更新《AI 大模型选型报告》：对比国产主流模型的能力、价格与适用场景，输出含能力 / 成本 / 长上下文图表、价格总表、场景卡、三层路由与来源的单文件 HTML。（平台：跨平台；文档：[ai-llm-selection-report](ai-llm-selection-report/SKILL.md)）
-- **AI 产业动态** — 生成 AI 产业动态（近半月 / 近 N 日 / 自定义区间）；四维加权评分去重后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML。（平台：跨平台；文档：[ai-industry-trends](ai-industry-trends/SKILL.md)）
+- **AI 产业动态** — 生成 AI 产业动态（近一月 / 近 N 日 / 自定义区间）；四维加权评分去重后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML。（平台：跨平台；文档：[ai-industry-trends](ai-industry-trends/SKILL.md)）
 - **商业财经简报** — 生成日报 / 周报 / 月报 / 近 N 日 / 自定义区间的商业财经简报；四维加权评分去重后保留最多 64 条，输出含中美证券市场行情图表的响应式单文件 HTML。（平台：跨平台；文档：[business-finance-brief](business-finance-brief/SKILL.md)）
-- **A股复盘** — 生成 A 股当日收盘复盘：结论先行 + 市场概览 / 盘面主线 / 资金面 / 技术面 / 驱动与日历 / 后市研判 / 数据来源与口径七章，含离线可用的 ECharts 图表与图 / 表切换、顶部吸顶章节导航和红涨绿跌配色；交付前机器校验，支持同名覆盖同步资料库。（平台：跨平台；文档：[a-share-review](a-share-review/SKILL.md)）
+- **A 股复盘** — 生成 A 股当日收盘复盘：结论先行 + 市场概览 / 盘面主线 / 资金面 / 技术面 / 驱动与日历 / 后市研判 / 数据来源与口径七章，含离线可用的 ECharts 图表与图 / 表切换、顶部吸顶章节导航和红涨绿跌配色；交付前机器校验，输出报告后自动同步资料库（已有同名文件则原地覆盖更新内容、链接不变，无同名才新建）。（平台：跨平台；文档：[a-share-review](a-share-review/SKILL.md)）
 
 > 每项末尾的「文档」链接一律指向该扩展的说明文件：工具指向 `README.md`，技能指向 `SKILL.md`。技能的具体用法与边界以各自的 `SKILL.md` 为准，本页只做索引。
 
@@ -158,7 +158,7 @@
 ├── git-commitlint/                     # 提交规范校验
 ├── junction-skill-repository/          # 联接技能仓库
 ├── ai-industry-trends/                 # AI 产业动态
-├── a-share-review/                     # A股复盘
+├── a-share-review/                     # A 股复盘
 ├── ai-llm-selection-report/            # AI 大模型选型报告
 ├── reset-yinxiangbiji-updatedtime/     # 重置印象笔记更新时间
 ├── sync-model-config/                  # 同步模型配置
