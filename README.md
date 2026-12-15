@@ -2,12 +2,15 @@
 
 **WorkBuddy 自研扩展集合**：1 个工具 · 8 个技能 · 0 个连接器。
 
-技能源码集中在一个 Git 仓库里，用 NTFS 目录联接（Windows）接入本地 Skills 目录，再配合提交规范与机器校验，让「改技能」和「用技能」共用同一份文件：仓库是唯一真相源，本地 skills 目录只是它的入口。
+技能源码集中在一个 Git 仓库里：Windows 上用 NTFS 目录联接（Junction）接入本地 skills 目录，其它平台自动改用目录符号链接；再配合提交规范与机器校验，让「改技能」和「用技能」共用同一份文件——仓库是唯一真相源，本地 skills 目录只是它的入口。
 
 - **兼容性**：WorkBuddy、CodeBuddy，以及任何遵循 SKILLS 规范的 AI 智能体。
 - **智能体指南**：[CODEBUDDY.md](CODEBUDDY.md)（命令、改动流程与硬约束）。
+- **安全策略**：[SECURITY.md](SECURITY.md)（漏洞报告方式与敏感数据边界）。
 - **许可**：MIT（见 [LICENSE](LICENSE)）。
 - **参考资料**：[WorkBuddy 使用手册](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market) · [WorkBuddy 开放平台](https://open.workbuddy.cn/docs/skill)
+
+**快速导航**：[环境要求](#环境要求) · [路径约定](#路径约定) · [快速开始](#快速开始) · [扩展](#扩展) · [使用约定](#使用约定) · [提交规范](#提交规范) · [新增技能](#新增技能) · [回滚与卸载](#回滚与卸载) · [常见问题](#常见问题) · [目录结构](#目录结构)
 
 ## 环境要求
 
@@ -54,7 +57,7 @@
    python -m pip install -r ./reset-yinxiangbiji-updatedtime/scripts/requirements.txt
    ```
 
-4. **验证**——`./git-commitlint/bin/commitlint status` 确认钩子已接入；再说一句「逐个校验本地技能与仓库是否一致」，确认链接都指向仓库。
+4. **验证**——运行 `./git-commitlint/bin/commitlint status` 确认钩子已接入；再运行 `python junction-skill-repository/scripts/link_skills.py --dry-run`（或说「逐个校验本地技能与仓库是否一致」），确认各技能的链接状态与预期一致。
 
 ## 扩展
 
@@ -70,8 +73,8 @@
 
 | 技能 | 说明 | 平台 | 文档 |
 | --- | --- | --- | --- |
-| 联接技能仓库 | 用 NTFS Junction 把仓库技能目录挂到本地 skills 目录，实现单一真相源；支持只挂指定技能、预演、强制覆盖、`junction_disabled: true` 禁用单个技能、自动清理失效链接与逐项校验 | Windows | [junction-skill-repository](junction-skill-repository/SKILL.md) |
-| 同步模型配置 | 把 WorkBuddy / CodeBuddy 的 `models.json` 归一成 OneDrive 里的一个实体文件，两端路径建符号链接，配计划任务做断链与结构自愈（每 3 分钟一轮、S4U 无窗口） | Windows | [sync-model-config](sync-model-config/SKILL.md) |
+| 联接技能仓库 | 用 NTFS Junction 把仓库技能目录挂到本地 skills 目录，实现单一真相源；支持只挂指定技能、预演、强制覆盖、`junction_disabled: true` 禁用单个技能、自动清理失效链接与逐项校验 | Windows（非 Windows 回退符号链接） | [junction-skill-repository](junction-skill-repository/SKILL.md) |
+| 同步模型配置 | 把 WorkBuddy / CodeBuddy 的 `models.json` 归一成云盘里的实体文件 `wordbuddy-models.json`，两端路径建符号链接，配计划任务做断链与结构自愈（每 3 分钟一轮、S4U 无窗口） | Windows | [sync-model-config](sync-model-config/SKILL.md) |
 
 **数据修正**
 
@@ -83,22 +86,22 @@
 
 | 技能 | 说明 | 平台 | 文档 |
 | --- | --- | --- | --- |
-| 大模型选型报告 | 生成或按季度更新《大模型选型报告》：对比国产主流模型的能力、价格与适用场景，输出含能力 / 成本 / 长上下文图表、价格总表、场景卡、三层路由与来源的单文件 HTML | 跨平台 | [llm-selection-report](llm-selection-report/SKILL.md) |
-| 人工智能简报 | 生成 AI 要闻简报；四维加权评分去重后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML | 跨平台 | [ai-brief](ai-brief/SKILL.md) |
-| 商业财经简报 | 生成日报 / 周报 / 月报 / 近 N 日 / 自定义区间的商业财经简报；四维加权评分去重后保留最多 64 条，输出含中美证券市场行情图表的响应式单文件 HTML | 跨平台 | [business-finance-brief](business-finance-brief/SKILL.md) |
-| A股复盘简报 | 生成 A 股当日收盘复盘简报：结论先行 + 市场概览 / 盘面主线 / 资金面 / 技术面 / 驱动与日历 / 后市研判 / 来源与口径七章，含离线可用的 ECharts 图表与图 / 表切换、顶部吸顶章节导航和红涨绿跌配色；交付前机器校验，支持同名覆盖同步资料库 | 跨平台 | [a-share-review-brief](a-share-review-brief/SKILL.md) |
 | 塔勒布的思想地图 | 把塔勒布七部中文版著作串成一条思想链（五步收束 → 七部原著推进路线 → 七部译作观点与论据 → 全链收束）；输出单文件响应式 HTML，按需导出公众号内联版，并支持同名覆盖同步资料库 | 跨平台 | [taleb-mind-map](taleb-mind-map/SKILL.md) |
+| 大模型选型报告 | 生成或按季度更新《大模型选型报告》：对比国产主流模型的能力、价格与适用场景，输出含能力 / 成本 / 长上下文图表、价格总表、场景卡、三层路由与来源的单文件 HTML | 跨平台 | [llm-selection-report](llm-selection-report/SKILL.md) |
+| 人工智能简报 | 生成 AI 要闻简报（近半月 / 近 N 日 / 自定义区间）；四维加权评分去重后保留最多 64 条，输出含赛道分布与关键时点的响应式单文件 HTML | 跨平台 | [ai-brief](ai-brief/SKILL.md) |
+| 商业财经简报 | 生成日报 / 周报 / 月报 / 近 N 日 / 自定义区间的商业财经简报；四维加权评分去重后保留最多 64 条，输出含中美证券市场行情图表的响应式单文件 HTML | 跨平台 | [business-finance-brief](business-finance-brief/SKILL.md) |
+| A股复盘简报 | 生成 A 股当日收盘复盘简报：结论先行 + 市场概览 / 盘面主线 / 资金面 / 技术面 / 驱动与日历 / 后市研判 / 数据来源与口径七章，含离线可用的 ECharts 图表与图 / 表切换、顶部吸顶章节导航和红涨绿跌配色；交付前机器校验，支持同名覆盖同步资料库 | 跨平台 | [a-share-review-brief](a-share-review-brief/SKILL.md) |
 
 > 「文档」列一律指向该扩展的说明文件：工具指向 `README.md`，技能指向 `SKILL.md`。技能的具体用法与边界以各自的 `SKILL.md` 为准，本页只做索引。
 
 ### 连接器
 
-暂无。接入后按「连接器 / 类型 / 说明 / 文档」四列补一张表，并在开头的数量统计里更新。
+暂无。接入后按「连接器 / 说明 / 平台 / 文档」四列补一张表，并更新开头的数量统计。
 
 ## 使用约定
 
 - **仓库只保留源码**：模板、脚本、参考资料和 `assets/` 里的范本进仓库；每次生成的报告成品、截图、临时导出物属于交付物。产物目录在技能级 `.gitignore` 里忽略（如 `reset-yinxiangbiji-updatedtime/out/`），不要提交。
-- **密钥不入库**：`sync-model-config` 会把含 `apiKey` 的 `models.json` 放进云同步目录，请确认云盘账户与共享设置可信，并确保该文件不被提交。
+- **密钥不入库**：`sync-model-config` 会把含 `apiKey` 的 `wordbuddy-models.json` 放进云同步目录，`~\.workbuddy\sync\backup\` 下的本地备份同样是明文；请确认云盘账户与共享设置可信，并确保这些文件不被提交。
 - **优先机器校验**：报告类交付物以**单文件自包含 HTML** 为主，交付前先跑技能自带的校验脚本；提交规范钩子只校验提交信息，不能代替内容校验。
 - **归档走同名覆盖**：报告需要归档时按同名覆盖同步到资料库，避免同一份报告在库里堆出多个版本。
 
@@ -107,6 +110,7 @@
 - **工具**：[git-commitlint](git-commitlint/README.md)，格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 - **消息与粒度**：语言与拆分规则见 [`.codebuddy/rules/git-commit-conventional.md`](.codebuddy/rules/git-commit-conventional.md)。
 - **临时跳过**：`COMMITLINT_SKIP=1 git commit ...` 只跳过信息校验；`--no-verify` 会跳过全部钩子，救急才用。
+- **手动校验**：`echo 'feat(api): add endpoint' | ./git-commitlint/bin/commitlint check -`，不提交也能先验格式。
 
 ### 版本号
 
@@ -122,7 +126,7 @@
 
 1. 在仓库根目录新建 `<skill-name>/`，至少包含 `SKILL.md`。frontmatter 里 `name` 与目录名一致，并补齐 `version`、`display_name`、`description`（建议同时给 `description_en`，写清触发词；有固定句式时加 `examples_zh` / `examples_en`）。
 2. 资源按用途放进 `assets/`、`references/`、`scripts/`，脚本要能在技能目录内独立运行；有产物目录时在技能目录内加一条 `.gitignore`。
-3. 更新本 README 三处：开头的数量统计、对应的技能表、末尾的目录结构。
+3. 更新本 README 三处：开头的数量统计、对应的技能表、目录结构；若改动仓库结构或工作流，同步更新 `CODEBUDDY.md`。
 4. 用「联接技能仓库」先 `--only <新技能> --dry-run` 预演，确认后再联接并逐项校验。
 5. 按 `feat(<skill>): ...` 提交，首版即带 `version: 1.0.0`。
 
@@ -131,7 +135,7 @@
 | 场景 | 做法 | 出处 |
 | --- | --- | --- |
 | 取消某个技能联接 | 在技能 `SKILL.md` 的 frontmatter 写 `junction_disabled: true` 后重新同步（自动移除本地链接），或手动 `rmdir` 本地链接；悬空链接在同步时自动清理 | [junction-skill-repository](junction-skill-repository/SKILL.md) |
-| 恢复两份独立配置 | 管理员运行 `scripts\uninstall_models_sync.ps1 -ConfigPath "<config>"`，删任务并把实体内容还原成两份 `models.json` | [sync-model-config](sync-model-config/SKILL.md) |
+| 恢复两份独立配置 | 管理员运行 `sync-model-config\scripts\uninstall_models_sync.ps1`（配置不在默认位置时加 `-ConfigPath "<config>"`），删任务并把实体内容还原成两份 `models.json` | [sync-model-config](sync-model-config/SKILL.md) |
 | 撤销时间戳批量改写 | 用技能 `out/` 目录下的 `rollback_*.csv` 按原值回写 | [reset-yinxiangbiji-updatedtime](reset-yinxiangbiji-updatedtime/SKILL.md) |
 | 取消提交钩子 | `./git-commitlint/bin/commitlint uninstall`（全局加 `--global`） | [git-commitlint](git-commitlint/README.md) |
 
@@ -140,10 +144,12 @@
 | 现象 | 先查这里 |
 | --- | --- |
 | 改了技能，客户端里没反应 | 本地 skills 是 Junction 还是早期复制的副本；必要时重启客户端重扫 |
+| 本地 skills 缺少某个技能 | 检查该技能 `SKILL.md` frontmatter 是否写了 `junction_disabled: true`（禁用项不建链接）；改回 `false` 后重跑 `link_skills.py` |
+| 技能全部失效 | 仓库被移动或重命名，重跑 `install.sh` 与 `link_skills.py` |
 | 提交被拦，报「类型不在允许列表」 | 仓库根 `.commitlintrc` 的 `CL_TYPES`；`commitlint config` 可打印当前生效规则 |
 | 提交钩子完全不触发 | `git config --get core.hooksPath`；仓库自己设过仓库级 `core.hooksPath`（如 husky）时优先它的配置 |
-| 技能全部失效 | 仓库被移动或重命名，重跑 `install.sh` 与 `link_skills.py` |
 | `models.json` 又变回实体文件 | 应用用「临时文件 + 重命名」写配置，守护任务 3 分钟内自愈，属预期 |
+| 同步模型配置提示找不到 `wordbuddy-models.json` | 确认 OneDrive 已登录并同步完成；自动查找只认 `%USERPROFILE%\OneDrive` 与 `D:\OneDrive`，仍没有就显式传 `-TargetPath` / `-Path`，不要擅自新建或换目录 |
 
 ## 目录结构
 
@@ -157,6 +163,7 @@
 ├── CODEBUDDY.md                        # 智能体工作指引
 ├── LICENSE
 ├── README.md
+├── SECURITY.md                         # 安全策略
 ├── a-share-review-brief/               # A股复盘简报
 ├── ai-brief/                           # 人工智能简报
 ├── business-finance-brief/             # 商业财经简报
