@@ -1,14 +1,2 @@
 .vscode/
-
-node_modules/
-dist/
-coverage/
-
 __pycache__/
-
-*.log
-*.pyc
-.env
-.env.local
-.DS_Store
-.library_sync.json
