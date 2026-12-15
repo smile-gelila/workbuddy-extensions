@@ -83,7 +83,7 @@ So read the path conventions in `junction-skill-repository` before moving the re
 - **AI LLM Selection Report** — generates or quarterly updates the "AI LLM Selection Report": compares capability, pricing, and use cases of major Chinese models, outputting a single-file HTML with capability / cost / long-context charts, a price table, scenario cards, three-tier routing, and sources. (Platform: cross-platform; docs: [ai-llm-selection-report](ai-llm-selection-report/SKILL.md))
 - **AI Brief** — generates AI news briefs (last half month / last N days / custom range); four-dimension weighted scoring with dedup keeping up to 64 items, outputting a responsive single-file HTML with sector distribution and key timeline points. (Platform: cross-platform; docs: [ai-brief](ai-brief/SKILL.md))
 - **Business & Finance Brief** — generates daily / weekly / monthly / last N days / custom range business and finance briefs; four-dimension weighted scoring with dedup keeping up to 64 items, outputting a responsive single-file HTML with China and US market charts. (Platform: cross-platform; docs: [business-finance-brief](business-finance-brief/SKILL.md))
-- **A-Share Review Brief** — generates a same-day A-share closing review brief: verdict first, then seven sections (market overview / themes / capital flows / technicals / drivers & calendar / outlook / sources & definitions), with offline ECharts charts, chart/table toggles, a sticky top section nav, and red-up/green-down colors; machine-validated before delivery, supports same-name overwrite sync to the Library. (Platform: cross-platform; docs: [a-share-review-brief](a-share-review-brief/SKILL.md))
+- **A-Share Review** — generates a same-day A-share closing review: verdict first, then seven sections (market overview / themes / capital flows / technicals / drivers & calendar / outlook / sources & definitions), with offline ECharts charts, chart/table toggles, a sticky top section nav, and red-up/green-down colors; machine-validated before delivery, supports same-name overwrite sync to the Library. (Platform: cross-platform; docs: [a-share-review](a-share-review/SKILL.md))
 
 > The "docs" link at the end of each item always points to that extension's documentation: tools to `README.md`, skills to `SKILL.md`. For skill usage and boundaries, the respective `SKILL.md` is authoritative; this page is only an index.
 
@@ -158,7 +158,7 @@ The `version` field in `SKILL.md` frontmatter is the single source of skill vers
 ├── git-commitlint/                     # Commit message lint
 ├── junction-skill-repository/          # Link skill repository
 ├── ai-brief/                           # AI brief
-├── a-share-review-brief/               # A-Share review brief
+├── a-share-review/                     # A-Share review
 ├── ai-llm-selection-report/            # AI LLM selection report
 ├── reset-yinxiangbiji-updatedtime/     # Reset Evernote updated time
 ├── sync-model-config/                  # Sync model config

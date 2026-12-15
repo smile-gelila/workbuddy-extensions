@@ -1,21 +1,21 @@
 ---
-name: a-share-review-brief
+name: a-share-review
 version: 1.0.0
-display_name: A股复盘简报
-display_name_en: A-Share Review Brief
-description: "生成 A 股当日复盘简报：先取数并交叉核验，再按已确认版式产出单文件自包含的响应式 HTML（结论先行 + 市场概览 / 盘面主线 / 资金面 / 技术面 / 驱动与日历 / 后市研判 / 数据来源与口径 七章），含离线可用的 ECharts 图表与图/表切换、顶部吸顶章节导航和红涨绿跌配色；交付前跑机器校验，并可按同名覆盖同步到资料库（链接不变）。当用户提到 A股复盘、今日复盘、收盘复盘、盘面复盘、A股复盘简报、复盘报告，或要求把复盘简报同步到资料库时使用。"
-description_en: "Generate a same-day A-Share Review Brief: gather and cross-check market data first, then deliver a self-contained responsive single-file HTML report in the approved layout (verdict first, then seven sections: market overview, themes, capital flows, technicals, drivers & calendar, outlook, sources & definitions) with offline ECharts charts, chart/table toggles, a sticky section nav and China's red-up/green-down colors; validate it before delivery and sync it to the Library by overwriting the same-name node (link unchanged). Use when the user asks for an A-share review, today's closing recap, market wrap or A-share review brief, or to sync the brief to the Library."
+display_name: A股复盘
+display_name_en: A-Share Review
+description: "生成 A 股当日复盘：先取数并交叉核验，再按已确认版式产出单文件自包含的响应式 HTML（结论先行 + 市场概览 / 盘面主线 / 资金面 / 技术面 / 驱动与日历 / 后市研判 / 数据来源与口径 七章），含离线可用的 ECharts 图表与图/表切换、顶部吸顶章节导航和红涨绿跌配色；交付前跑机器校验，并可按同名覆盖同步到资料库（链接不变）。当用户提到 A股复盘、今日复盘、收盘复盘、盘面复盘、复盘报告，或要求把复盘同步到资料库时使用。"
+description_en: "Generate a same-day A-share review: gather and cross-check market data first, then deliver a self-contained responsive single-file HTML report in the approved layout (verdict first, then seven sections: market overview, themes, capital flows, technicals, drivers & calendar, outlook, sources & definitions) with offline ECharts charts, chart/table toggles, a sticky section nav and China's red-up/green-down colors; validate it before delivery and sync it to the Library by overwriting the same-name node (link unchanged). Use when the user asks for an A-share review, today's closing recap, market wrap or a review report, or to sync the review to the Library."
 agent_created: true
 ---
 
-# A股复盘简报
+# A股复盘
 
-把「取数 → 核验 → 成稿 → 校验 → 归档」固化成一条可复现的流水线，产出一份与已确认版式一致的 A 股收盘复盘简报。核心原则：**所有数字必须来自可核验的公开来源并标注口径与时点；判断先行、数据说话，不编造、不预测涨跌方向**。
+把「取数 → 核验 → 成稿 → 校验 → 归档」固化成一条可复现的流水线，产出一份与已确认版式一致的 A 股收盘复盘。核心原则：**所有数字必须来自可核验的公开来源并标注口径与时点；判断先行、数据说话，不编造、不预测涨跌方向**。
 
 ## 何时使用
 
-- 用户要求「复盘 A 股 / 今日复盘 / 收盘复盘 / 盘面复盘 / A股复盘简报 / 复盘报告」
-- 用户要在已有复盘稿上改版式、补数据、加章节，或把复盘简报同步到资料库
+- 用户要求「复盘 A 股 / 今日复盘 / 收盘复盘 / 盘面复盘 / 复盘报告」
+- 用户要在已有复盘稿上改版式、补数据、加章节，或把复盘同步到资料库
 - 典型触发：「复盘A股，今日，输出 HTML 报告」「帮我做今天的 A 股收盘复盘」「把这份复盘同步到资料库，同名更新保持链接」
 
 不适用：盘前简报 / 盘中异动盯盘（没有收盘数据，不要硬套本模板）；个股深度研究；非交易日请用**最近一个已收盘的交易日**并在首屏与页脚写明日期，不要编造"今日"行情。
@@ -24,7 +24,7 @@ agent_created: true
 
 | 文件 | 说明 |
 |---|---|
-| `A股复盘简报 YYYYMMDD.html` | 交付物：单文件自包含、离线可用的响应式 HTML（文件名用**空格**分段，日期 = 复盘交易日） |
+| `A股复盘 YYYYMMDD.html` | 交付物：单文件自包含、离线可用的响应式 HTML（文件名用**空格**分段，日期 = 复盘交易日） |
 | `.library_sync.json` | `sync_to_library.py` 自动写在 HTML 同目录的同步登记（已在仓库 `.gitignore` 中忽略，不要提交） |
 
 ## 工作流
@@ -61,8 +61,8 @@ agent_created: true
 ### 第 3 步 · 复制模板起稿
 
 ```bash
-SKILL_DIR="<本技能目录>"   # 如 ~/.workbuddy/skills/a-share-review-brief
-cp "$SKILL_DIR/assets/template.html" "A股复盘简报 YYYYMMDD.html"
+SKILL_DIR="<本技能目录>"   # 如 ~/.workbuddy/skills/a-share-review
+cp "$SKILL_DIR/assets/template.html" "A股复盘 YYYYMMDD.html"
 ```
 
 之后**只改内容、不改骨架**（模板已是定稿版式，内含 2026-12-14 的示例数据）：
@@ -78,7 +78,7 @@ cp "$SKILL_DIR/assets/template.html" "A股复盘简报 YYYYMMDD.html"
 
 ```bash
 # 1) 内联脚本语法自检：抽出最后一段 <script> 存 js 后 node --check
-python "$SKILL_DIR/scripts/check_brief.py" "A股复盘简报 YYYYMMDD.html"   # 必须 PASS + BRIEF_OK
+python "$SKILL_DIR/scripts/check_brief.py" "A股复盘 YYYYMMDD.html"   # 必须 PASS + BRIEF_OK
 ```
 
 - `check_brief.py` 查：骨架顺序、`id="sec1..7"` 与 `.sec-no`、导航锚点/`data-sec`、7 个图表容器、图/表切换视图、单文件自包含（无外链脚本/样式/图片）、ECharts 已内联、无残留占位符、标签配平、来源标注数量、固定免责声明逐字一致、`--up` 红 / `--down` 绿、文件名 ↔ title ↔ 首屏 ↔ 页脚日期一致、首屏指数卡 ↔ 指数表收盘价与涨跌幅一致。
@@ -101,7 +101,7 @@ python "$SKILL_DIR/scripts/check_brief.py" "A股复盘简报 YYYYMMDD.html"   # 
 ### 第 6 步 · 同步资料库（用户要求时）
 
 ```bash
-python "$SKILL_DIR/scripts/sync_to_library.py" "A股复盘简报 YYYYMMDD.html" --if-changed   # 先加 --dry-run 看判定
+python "$SKILL_DIR/scripts/sync_to_library.py" "A股复盘 YYYYMMDD.html" --if-changed   # 先加 --dry-run 看判定
 ```
 
 同步按「先查同名、再决定动作」：
@@ -134,7 +134,7 @@ python "$SKILL_DIR/scripts/sync_to_library.py" "A股复盘简报 YYYYMMDD.html" 
 ## 文件结构
 
 ```
-a-share-review-brief/
+a-share-review/
 ├── SKILL.md
 ├── assets/
 │   └── template.html          # 定稿版式模板（含 2026-12-14 示例数据、内联 ECharts 5.6.x）
