@@ -33,13 +33,27 @@ def make_repo(base: Path, name: str = "workbuddy-extensions") -> Path:
     return repo
 
 
-def make_skill(repo: Path, name: str, content: str = "demo") -> Path:
+def make_skill(repo: Path, name: str, content: str = "demo", extra: str = "") -> Path:
     skill = repo / name
     skill.mkdir(parents=True, exist_ok=True)
     (skill / "SKILL.md").write_text(
-        f"---\nname: {name}\n---\n{content}\n", encoding="utf-8"
+        f"---\nname: {name}\n{extra}---\n{content}\n", encoding="utf-8"
     )
     return skill
+
+
+def make_dangling_link(skills_dir: Path, name: str, target_parent: Path) -> Path:
+    """在 target_parent 下建 target 目录并链接过去，再删掉 target，留下悬空链接。"""
+    skills_dir.mkdir(parents=True, exist_ok=True)
+    target = target_parent / name
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "SKILL.md").write_text("---\nname: gone\n---\n", encoding="utf-8")
+    link = skills_dir / name
+    link_skills.create_link(link, target, False)
+    # 删掉目标目录：链接保留但目标已不存在（Junction 指向不存在目录也是悬空）。
+    (target / "SKILL.md").unlink()
+    target.rmdir()
+    return link
 
 
 def run_main(argv: list[str]) -> tuple[int, str, str]:
@@ -222,10 +236,10 @@ class ContentAndHelpersTests(unittest.TestCase):
 
 class VersionAndRollbackTests(unittest.TestCase):
     def test_version_flag_and_constant(self):
-        self.assertEqual(link_skills.__version__, "1.3.1")
+        self.assertEqual(link_skills.__version__, "1.4.0")
         code, out, err = run_main(["prog", "--version"])
         self.assertEqual(code, 0)
-        self.assertIn("1.3.1", out)
+        self.assertIn("1.4.0", out)
 
     def test_replace_rolls_back_when_create_fails(self):
         with tempfile.TemporaryDirectory() as td:
@@ -277,6 +291,223 @@ class VersionAndRollbackTests(unittest.TestCase):
             self.assertEqual(calls["n"], 2, "应尝试重建旧链接")
             self.assertEqual(link_skills.read_link_target(dest), old_target.resolve())
             self.assertIn("已回滚到原目标", out)
+
+
+class FrontmatterFlagTests(unittest.TestCase):
+    def test_junction_disabled_values(self):
+        cases = [
+            ("", "junction_disabled: true\n", True),
+            ("", "junction_disabled: TRUE\n", True),
+            ("", "junction_disabled: 'true'\n", True),
+            ("", 'junction_disabled: "True"\n', True),
+            ("", "junction_disabled: true  # 注释\n", True),
+            ("", "junction_disabled: false\n", False),
+            ("", "junction_disabled:\n", False),
+            ("", "", False),
+            ("", "junction_disabled: maybe\n", None),
+        ]
+        for _, extra, expected in cases:
+            with tempfile.TemporaryDirectory() as td:
+                skill = Path(td) / "demo"
+                skill.mkdir()
+                (skill / "SKILL.md").write_text(
+                    f"---\nname: demo\n{extra}---\nbody\n", encoding="utf-8"
+                )
+                self.assertEqual(link_skills.junction_disabled(skill), expected, extra)
+
+    def test_quoted_junction_enabled_is_not_confused(self):
+        with tempfile.TemporaryDirectory() as td:
+            skill = Path(td) / "demo"
+            skill.mkdir()
+            (skill / "SKILL.md").write_text(
+                "---\nname: demo\ndescription: \"junction_disabled: true\"\n---\nbody\n",
+                encoding="utf-8",
+            )
+            self.assertFalse(link_skills.junction_disabled(skill))
+
+
+class JunctionDisabledTests(unittest.TestCase):
+    def test_disabled_skill_is_not_linked(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertFalse(os.path.lexists(skills_dir / "off-skill"))
+            self.assertIn("OFF", out)
+            self.assertIn("不创建链接", out)
+            self.assertIn("禁用 1（移除链接 0）", out)
+            self.assertIn("PASS  off-skill", out)
+
+    def test_disabled_skill_existing_repo_link_is_removed(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            skill = make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            (skill / "keep.txt").write_text("repo content", encoding="utf-8")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            dest = skills_dir / "off-skill"
+            link_skills.create_link(dest, skill, False)
+            self.assertTrue(link_skills.is_reparse_point(dest))
+
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertFalse(os.path.lexists(dest), "已禁用的 junction 应被移除")
+            self.assertTrue((skill / "keep.txt").exists(), "移除链接不能动仓库内容")
+            self.assertIn("DROP", out)
+            self.assertIn("已移除本地 Junction 链接", out)
+            self.assertIn("移除链接 1", out)
+
+    def test_disabled_skill_dry_run_does_not_remove_link(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            skill = make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            dest = skills_dir / "off-skill"
+            link_skills.create_link(dest, skill, False)
+
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir), "--dry-run"]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertTrue(link_skills.is_reparse_point(dest))
+            self.assertIn("将移除本地链接（预演）", out)
+
+    def test_disabled_skill_keeps_local_real_dir(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            skills_dir = base / "skills"
+            dest = skills_dir / "off-skill"
+            dest.mkdir(parents=True)
+            (dest / "local.txt").write_text("local", encoding="utf-8")
+
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertTrue(dest.is_dir() and not link_skills.is_reparse_point(dest))
+            self.assertTrue((dest / "local.txt").exists())
+            self.assertIn("保留本地实体目录", out)
+
+    def test_disabled_skill_leaves_external_link_untouched(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            outside = base / "outside-target"
+            outside.mkdir()
+            dest = skills_dir / "off-skill"
+            link_skills.create_link(dest, outside, False)
+
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertTrue(link_skills.is_reparse_point(dest))
+            self.assertEqual(link_skills.read_link_target(dest), outside.resolve())
+            self.assertIn("指向仓库外", out)
+
+    def test_invalid_flag_value_warns_and_still_links(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            skill = make_skill(repo, "demo-skill", extra="junction_disabled: maybe\n")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertEqual(link_skills.read_link_target(skills_dir / "demo-skill"), skill.resolve())
+            self.assertIn("无法识别", out)
+
+
+class DanglingLinkCleanupTests(unittest.TestCase):
+    def test_dangling_repo_link_auto_removed_without_prune(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            skill = make_skill(repo, "demo-skill")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            link_skills.create_link(skills_dir / "demo-skill", skill, False)
+            dangling = make_dangling_link(skills_dir, "gone-skill", repo)
+            self.assertTrue(link_skills.is_reparse_point(dangling))
+            self.assertFalse(link_skills.read_link_target(dangling).exists())
+
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertFalse(os.path.lexists(dangling), "指向本仓库的悬空链接应被自动清理")
+            self.assertTrue(link_skills.is_reparse_point(skills_dir / "demo-skill"))
+            self.assertIn("PRUNE", out)
+            self.assertIn("清理失效链接 1", out)
+
+    def test_dry_run_reports_dangling_without_removing(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "demo-skill")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            dangling = make_dangling_link(skills_dir, "gone-skill", repo)
+
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir), "--dry-run"]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertTrue(os.path.lexists(dangling))
+            self.assertIn("将移除失效链接（预演）", out)
+
+    def test_external_dangling_link_untouched(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "demo-skill")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            outside = base / "outside"
+            dangling = make_dangling_link(skills_dir, "foreign-skill", outside)
+
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertTrue(os.path.lexists(dangling), "仓库外的悬空链接一律不动")
+            self.assertIn("（无）", out)
+
+    def test_only_scopes_dangling_cleanup(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo = make_repo(base)
+            make_skill(repo, "sync-one")
+            skills_dir = base / "skills"
+            skills_dir.mkdir()
+            sync_old = make_dangling_link(skills_dir, "sync-old", repo)
+            other_old = make_dangling_link(skills_dir, "other-old", repo)
+
+            code, out, err = run_main(
+                ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir), "--only", "sync-*"]
+            )
+            self.assertEqual(code, 0, (out, err))
+            self.assertFalse(os.path.lexists(sync_old))
+            self.assertTrue(os.path.lexists(other_old), "--only 外的悬空链接不清理")
+            self.assertIn("仅限指定目标技能", out)
 
 
 if __name__ == "__main__":

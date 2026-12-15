@@ -69,7 +69,7 @@
 
 | 技能 | 说明 | 平台 | 文档 |
 | --- | --- | --- | --- |
-| 联接技能仓库 | 用 NTFS Junction 把仓库技能目录挂到本地 skills 目录，实现单一真相源；支持只挂指定技能、预演、强制覆盖、清理失效链接与逐项校验 | Windows | [junction-skill-repository](junction-skill-repository/SKILL.md) |
+| 联接技能仓库 | 用 NTFS Junction 把仓库技能目录挂到本地 skills 目录，实现单一真相源；支持只挂指定技能、预演、强制覆盖、`junction_disabled: true` 禁用单个技能、自动清理失效链接与逐项校验 | Windows | [junction-skill-repository](junction-skill-repository/SKILL.md) |
 | 同步模型配置 | 把 WorkBuddy / CodeBuddy 的 `models.json` 归一成 OneDrive 里的一个实体文件，两端路径建符号链接，配计划任务做断链与结构自愈（每 3 分钟一轮、S4U 无窗口） | Windows | [sync-model-config](sync-model-config/SKILL.md) |
 
 **数据修正**
@@ -129,7 +129,7 @@
 
 | 场景 | 做法 | 出处 |
 | --- | --- | --- |
-| 取消某个技能联接 | 删除本地 skills 下对应的联接目录（`rmdir` 不会影响仓库本体）；悬空链接用 `--prune` 清理 | [junction-skill-repository](junction-skill-repository/SKILL.md) |
+| 取消某个技能联接 | 在技能 `SKILL.md` 的 frontmatter 写 `junction_disabled: true` 后重新同步（自动移除本地链接），或手动 `rmdir` 本地链接；悬空链接在同步时自动清理 | [junction-skill-repository](junction-skill-repository/SKILL.md) |
 | 恢复两份独立配置 | 管理员运行 `scripts\uninstall_models_sync.ps1 -ConfigPath "<config>"`，删任务并把实体内容还原成两份 `models.json` | [sync-model-config](sync-model-config/SKILL.md) |
 | 撤销时间戳批量改写 | 用技能 `out/` 目录下的 `rollback_*.csv` 按原值回写 | [reset-yinxiangbiji-updatedtime](reset-yinxiangbiji-updatedtime/SKILL.md) |
 | 取消提交钩子 | `./git-commitlint/bin/commitlint uninstall`（全局加 `--global`） | [git-commitlint](git-commitlint/README.md) |

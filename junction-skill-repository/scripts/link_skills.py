@@ -7,6 +7,10 @@
 内容与仓库不一致时默认跳过，需显式 --force 才覆盖，避免丢失本地改动。
 --only 可指定目标技能（名字 / 逗号分隔 / * ? 通配），只处理这几项；一个都没命中即退出 2。
 
+frontmatter 的 junction_disabled: true 会禁用该技能的 junction：
+不创建链接；若本地已是指向本仓库的链接，则移除该链接（不动仓库内容）。
+skills 目录下指向本仓库但目标已消失的失效链接，执行时自动清理（--prune 保留兼容）。
+
 Windows 专用 Junction（mklink /J，无需管理员权限）；非 Windows 退化为符号链接。
 """
 
@@ -31,7 +35,7 @@ IS_WIN = sys.platform == "win32"
 FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 REPO_FOLDER_NAME = "workbuddy-extensions"
 REPO_ENV_VARS = ("WORKBUDDY_SKILLS_REPO", "WORKBUDDY_EXTENSIONS_REPO")
-__version__ = "1.3.1"
+__version__ = "1.4.0"
 
 
 # ---------------------------------------------------------------- 路径与链接
@@ -329,22 +333,55 @@ def pad(text: str, width: int) -> str:
     return text + " " * max(0, width - shown)
 
 
-def frontmatter_name(skill_dir: Path) -> str | None:
-    """读取 frontmatter 的 name 字段，用于校验与目录名一致。"""
+def read_frontmatter(skill_dir: Path) -> dict[str, str]:
+    """读取 SKILL.md frontmatter 的顶层 key: value（只取开头 --- 包围的区块）。
+
+    key 统一转小写；value 去掉首尾空白与成对引号；嵌套缩进行忽略。读不到或格式不合法返回空字典。
+    """
     skill_md = find_skill_md(skill_dir)
     if skill_md is None:
-        return None
+        return {}
     try:
-        text = skill_md.read_text(encoding="utf-8", errors="replace")
+        text = skill_md.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
-        return None
-    if not text.startswith("---"):
-        return None
-    for line in text.splitlines()[1:]:
-        if line.strip() == "---":
+        return {}
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}
+    data: dict[str, str] = {}
+    for line in lines[1:]:
+        stripped = line.strip()
+        if stripped == "---":
             break
-        if line.lower().startswith("name:"):
-            return line.split(":", 1)[1].strip().strip("'\"")
+        if not stripped or stripped.startswith("#") or line[:1].isspace() or ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        key = key.strip().lower()
+        if key and key not in data:
+            data[key] = value.strip().strip("'\"")
+    return data
+
+
+def frontmatter_name(skill_dir: Path) -> str | None:
+    """读取 frontmatter 的 name 字段，用于校验与目录名一致。"""
+    return read_frontmatter(skill_dir).get("name")
+
+
+def junction_disabled(skill_dir: Path) -> bool | None:
+    """读取 junction_disabled 开关：True=禁用，False=未禁用，None=值无法识别。"""
+    raw = read_frontmatter(skill_dir).get("junction_disabled")
+    if raw is None:
+        return False
+    value = raw.strip()
+    for sep in (" #", "\t#"):
+        if sep in value:
+            value = value.split(sep, 1)[0].strip()
+            break
+    value = value.lower()
+    if value == "true":
+        return True
+    if value in ("false", ""):
+        return False
     return None
 
 
@@ -358,7 +395,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="只打印计划，不修改任何文件")
     ap.add_argument("--force", action="store_true", help="实体目录内容与仓库不一致时仍然覆盖")
     ap.add_argument("--no-backup", action="store_true", help="删除实体目录前不备份（不推荐）")
-    ap.add_argument("--prune", action="store_true", help="清理指向本仓库但目标已不存在的失效链接")
+    ap.add_argument("--prune", action="store_true", help="显式清理指向本仓库但目标已不存在的失效链接（现已默认自动清理，保留兼容）")
     ap.add_argument(
         "-o",
         "--only",
@@ -418,9 +455,10 @@ def main() -> int:
     print(f"发现技能 {len(discovered)} 个" + (f"；忽略非技能目录 {len(ignored)} 个：{', '.join(ignored)}" if ignored else ""))
     print("-" * 78)
 
-    stats = {"created": 0, "replaced": 0, "relinked": 0, "skipped": 0, "backed_up": 0, "pruned": 0, "blocked": 0, "failed": 0}
+    stats = {"created": 0, "replaced": 0, "relinked": 0, "skipped": 0, "backed_up": 0, "pruned": 0, "disabled": 0, "unlinked": 0, "blocked": 0, "failed": 0}
     backup_dir: Path | None = None
     failures: list[str] = []
+    disabled_names: set[str] = set()
 
     for skill in skills:
         target = skill
@@ -428,6 +466,42 @@ def main() -> int:
         fm = frontmatter_name(skill)
         if fm and fm != skill.name:
             say("WARN", skill.name, f"frontmatter name='{fm}' 与目录名不一致，仍按目录名链接")
+
+        disabled = junction_disabled(skill)
+        if disabled is None:
+            say("WARN", skill.name, "frontmatter junction_disabled 值无法识别（仅认 true / false），按未禁用处理")
+            disabled = False
+        if disabled:
+            disabled_names.add(skill.name)
+            stats["disabled"] += 1
+            if not os.path.lexists(dest):
+                say("OFF", skill.name, "frontmatter junction_disabled: true，禁用 junction，不创建链接")
+                continue
+            if not is_reparse_point(dest):
+                say("OFF", skill.name, "frontmatter junction_disabled: true，禁用 junction，保留本地实体目录")
+                continue
+            current = read_link_target(dest)
+            if current is None:
+                say("SKIP", skill.name, "已禁用 junction，但无法读取本地旧链接目标，跳过（不会删除）")
+                stats["skipped"] += 1
+                continue
+            if not is_under(current, repo):
+                say("OFF", skill.name, f"已禁用 junction，本地链接指向仓库外（{current}），未改动")
+                stats["skipped"] += 1
+                continue
+            if not args.dry_run and not remove_link(dest):
+                say("FAIL", skill.name, f"已禁用 junction，但本地链接移除失败：{dest}")
+                stats["failed"] += 1
+                failures.append(skill.name)
+                continue
+            say(
+                "DROP",
+                skill.name,
+                "frontmatter junction_disabled: true，禁用 junction，"
+                + ("将移除本地链接（预演）" if args.dry_run else "已移除本地 Junction 链接"),
+            )
+            stats["unlinked"] += 1
+            continue
 
         if not os.path.lexists(dest):
             try:
@@ -535,38 +609,38 @@ def main() -> int:
             stats["failed"] += 1
             failures.append(skill.name)
 
-    if args.prune:
-        print("-" * 78)
-        print("清理失效链接：" + ("（仅限指定目标技能）" if patterns else ""))
-        # 预演时 skills_dir 尚未创建：迭代空列表；路径是文件则报错退出 2，避免 traceback。
-        if not skills_dir.exists():
-            entries: list[Path] = []
-        elif not skills_dir.is_dir():
-            print(f"[错误] 技能目录路径是文件而非目录，无法清理：{skills_dir}", file=sys.stderr)
-            return 2
-        else:
-            entries = sorted(skills_dir.iterdir())
-        for entry in entries:
-            if patterns and not any(fnmatchcase(entry.name.lower(), pat.lower()) for pat in patterns):
-                continue
-            if not is_reparse_point(entry):
-                continue
-            current = read_link_target(entry)
-            if not current:
-                continue
-            if not is_under(current, repo):
-                continue
-            if current.exists():
-                continue
-            if not args.dry_run and not remove_link(entry):
-                say("FAIL", entry.name, "失效链接移除失败（未做进一步改动）")
-                stats["failed"] += 1
-                failures.append(entry.name)
-                continue
-            say("PRUNE", entry.name, "目标已消失，" + ("将移除失效链接（预演）" if args.dry_run else "已移除失效链接"))
-            stats["pruned"] += 1
-        if stats["pruned"] == 0:
-            print("  （无）")
+    # 失效链接清理：默认每次执行都做（--prune 只为兼容保留）；只动指向本仓库的悬空链接。
+    print("-" * 78)
+    print("清理失效链接：" + ("（仅限指定目标技能）" if patterns else ""))
+    # 预演时 skills_dir 尚未创建：迭代空列表；路径是文件则报错退出 2，避免 traceback。
+    if not skills_dir.exists():
+        entries: list[Path] = []
+    elif not skills_dir.is_dir():
+        print(f"[错误] 技能目录路径是文件而非目录，无法清理：{skills_dir}", file=sys.stderr)
+        return 2
+    else:
+        entries = sorted(skills_dir.iterdir())
+    for entry in entries:
+        if patterns and not any(fnmatchcase(entry.name.lower(), pat.lower()) for pat in patterns):
+            continue
+        if not is_reparse_point(entry):
+            continue
+        current = read_link_target(entry)
+        if not current:
+            continue
+        if not is_under(current, repo):
+            continue
+        if current.exists():
+            continue
+        if not args.dry_run and not remove_link(entry):
+            say("FAIL", entry.name, "失效链接移除失败（未做进一步改动）")
+            stats["failed"] += 1
+            failures.append(entry.name)
+            continue
+        say("PRUNE", entry.name, "目标已消失，" + ("将移除失效链接（预演）" if args.dry_run else "已移除失效链接"))
+        stats["pruned"] += 1
+    if stats["pruned"] == 0:
+        print("  （无）")
 
     # ---------------- 收尾校验：链接有效 + 能透过链接读到 SKILL.md
     if not args.dry_run:
@@ -575,6 +649,20 @@ def main() -> int:
         bad = 0
         for skill in skills:
             dest = skills_dir / skill.name
+            if skill.name in disabled_names:
+                if not os.path.lexists(dest):
+                    say("PASS", skill.name, "已禁用 junction，本地无链接")
+                elif not is_reparse_point(dest):
+                    say("PASS", skill.name, "已禁用 junction，本地保留实体目录")
+                else:
+                    current = read_link_target(dest)
+                    if current is not None and is_under(current, repo):
+                        say("FAIL", skill.name, "已禁用 junction，但本地仍是指向仓库的链接")
+                        bad += 1
+                        failures.append(skill.name)
+                    else:
+                        say("PASS", skill.name, "已禁用 junction，本地链接不属于本仓库（未改动）")
+                continue
             if not is_reparse_point(dest):
                 say("FAIL", skill.name, "未形成链接（仍是实体目录）")
                 bad += 1
@@ -599,7 +687,8 @@ def main() -> int:
     print("-" * 78)
     print(
         "汇总：新建 {created} · 替换实体 {replaced} · 改指向 {relinked} · 跳过 {skipped}"
-        " · 备份 {backed_up} · 清理失效链接 {pruned} · 阻止 {blocked} · 失败 {failed}".format(**stats)
+        " · 禁用 {disabled}（移除链接 {unlinked}） · 备份 {backed_up}"
+        " · 清理失效链接 {pruned} · 阻止 {blocked} · 失败 {failed}".format(**stats)
     )
     if backup_dir:
         print(f"备份：{backup_dir}（确认无误后可自行删除）")

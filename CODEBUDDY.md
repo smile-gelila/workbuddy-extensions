@@ -71,6 +71,8 @@ python taleb-mind-map/tests/check_widths.py                         # structural
 
 ```bash
 # Junction skill: always preview before changing local skills
+# A skill with frontmatter junction_disabled: true is skipped; any existing repo link is removed.
+# Dangling links pointing into the repo are pruned on every run (--prune is a compatible alias).
 python junction-skill-repository/scripts/link_skills.py --dry-run
 python junction-skill-repository/scripts/link_skills.py --only <skill> --dry-run
 python junction-skill-repository/scripts/link_skills.py --only <skill>
