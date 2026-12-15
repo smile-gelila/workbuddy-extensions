@@ -27,7 +27,13 @@
   ~/.ssh/config 等；主要用于测试沙箱。
 
 .PARAMETER Msys2Root
-  MSYS2 根目录，默认 C:\msys64；目录不存在时自动跳过 MSYS2。
+  MSYS2 根目录。未指定时依次探测 C:\msys64、D:\msys64 并采用第一个存在
+  的目录；两者都找不到时输出 [ERROR] 并计入错误（退出码 1），可用
+  -SkipMsys2 明确跳过。显式指定的目录不存在时自动跳过 MSYS2。
+
+.PARAMETER Msys2SearchRoots
+  未指定 -Msys2Root 时的自动探测候选列表，默认 C:\msys64、D:\msys64，
+  按顺序取第一个存在的目录。
 
 .PARAMETER PowerShellProfile
   PowerShell 7 的 CurrentUserAllHosts profile 路径，默认
@@ -60,6 +66,7 @@ param(
     [switch]$DryRun,
     [string]$UserHome = '',
     [string]$Msys2Root = '',
+    [string[]]$Msys2SearchRoots = @(),
     [string]$PowerShellProfile = '',
     [string]$VsCodeUserDir = '',
     [string]$ConnectExe = '',
@@ -85,8 +92,28 @@ $script:OkCount = 0
 $script:DriftCount = 0
 $script:SkipCount = 0
 $script:WarnCount = 0
+$script:ErrorCount = 0
 $script:BackupDir = $null
 $script:BackupStamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+
+# Decide which MSYS2 root to use: an explicit -Msys2Root wins; otherwise probe
+# the candidate roots in order (default C:\msys64, then D:\msys64). When none
+# exists the MSYS2 target reports an [ERROR] instead of silently skipping.
+function Resolve-Msys2RootPath {
+    param([string]$Explicit, [string[]]$Candidates)
+    $script:Msys2Root = ''
+    $script:Msys2RootMissing = $false
+    $script:Msys2SearchRoots = @('C:\msys64', 'D:\msys64')
+    if ($SkipMsys2) { return }
+    if ($Explicit) {
+        $script:Msys2Root = $Explicit
+        return
+    }
+    if ($Candidates -and @($Candidates).Count -gt 0) { $script:Msys2SearchRoots = @($Candidates) }
+    $found = Find-Msys2Root -Candidates $script:Msys2SearchRoots
+    if ($found) { $script:Msys2Root = $found }
+    else { $script:Msys2RootMissing = $true }
+}
 
 function Initialize-Paths {
     $assetsDir = Join-Path (Split-Path -Path $PSScriptRoot -Parent) 'assets'
@@ -104,14 +131,13 @@ function Initialize-Paths {
     $script:PsTemplateBody = ((ConvertTo-LfNewlines $script:PsTemplate) -replace '(?m)^# >>> sync-terminal-proxy: powershell >>>\n', '' -replace '(?m)^# <<< sync-terminal-proxy: powershell <<<\n?$', '').Trim()
 
     if (-not $UserHome) { $UserHome = $env:USERPROFILE }
-    if (-not $Msys2Root) { $Msys2Root = 'C:\msys64' }
+    Resolve-Msys2RootPath -Explicit $Msys2Root -Candidates $Msys2SearchRoots
     if (-not $PowerShellProfile) {
         $docs = [Environment]::GetFolderPath('MyDocuments')
         $PowerShellProfile = Join-Path (Join-Path $docs 'PowerShell') 'profile.ps1'
     }
     if (-not $VsCodeUserDir) { $VsCodeUserDir = Join-Path (Join-Path $env:APPDATA 'Code') 'User' }
     $script:UserHome = $UserHome
-    $script:Msys2Root = $Msys2Root
     $script:PowerShellProfile = $PowerShellProfile
     $script:VsCodeUserDir = $VsCodeUserDir
     $script:GitConfigPath = Join-Path $UserHome '.gitconfig'
@@ -237,7 +263,14 @@ $Msys2Block = (@(
 
 function Test-Msys2Applicable {
     if ($SkipMsys2) { return $false }
+    if (-not $script:Msys2Root) { return $false }
     return (Test-Path -LiteralPath $script:Msys2Root -PathType Container)
+}
+
+function Write-Msys2NotFoundError {
+    $script:ErrorCount++
+    $checked = (@($script:Msys2SearchRoots) | Where-Object { $_ }) -join '、'
+    Write-Host "[ERROR] MSYS2: 未找到 MSYS2 安装目录（已依次检查 $checked）。请用 -Msys2Root <目录> 指定 MSYS2 根目录，或用 -SkipMsys2 明确跳过"
 }
 
 function Get-VsCodeSettingsFiles {
@@ -373,11 +406,18 @@ function Uninstall-GitBash {
 # ---------------------------------------------------------------------------
 
 function Install-Msys2 {
+    if ($SkipMsys2) {
+        $script:SkipCount++
+        Write-Host '[SKIP] MSYS2 (已指定 -SkipMsys2)'
+        return
+    }
+    if ($script:Msys2RootMissing) {
+        Write-Msys2NotFoundError
+        return
+    }
     if (-not (Test-Msys2Applicable)) {
         $script:SkipCount++
-        $reason = '已指定 -SkipMsys2'
-        if (-not $SkipMsys2) { $reason = "未找到 $($script:Msys2Root)" }
-        Write-Host "[SKIP] MSYS2 ($reason)"
+        Write-Host "[SKIP] MSYS2 (未找到 $($script:Msys2Root))"
         return
     }
     $etc = Join-Path $script:Msys2Root 'etc'
@@ -407,11 +447,18 @@ function Install-Msys2 {
 }
 
 function Get-Msys2Status {
+    if ($SkipMsys2) {
+        $script:SkipCount++
+        Write-Host '[SKIP] MSYS2 (已指定 -SkipMsys2)'
+        return
+    }
+    if ($script:Msys2RootMissing) {
+        Write-Msys2NotFoundError
+        return
+    }
     if (-not (Test-Msys2Applicable)) {
         $script:SkipCount++
-        $reason = '已指定 -SkipMsys2'
-        if (-not $SkipMsys2) { $reason = "未找到 $($script:Msys2Root)" }
-        Write-Host "[SKIP] MSYS2 ($reason)"
+        Write-Host "[SKIP] MSYS2 (未找到 $($script:Msys2Root))"
         return
     }
     $issues = @()
@@ -443,9 +490,18 @@ function Get-Msys2Status {
 }
 
 function Uninstall-Msys2 {
+    if ($SkipMsys2) {
+        $script:SkipCount++
+        Write-Host '[SKIP] MSYS2 (已指定 -SkipMsys2)'
+        return
+    }
+    if ($script:Msys2RootMissing) {
+        Write-Msys2NotFoundError
+        return
+    }
     if (-not (Test-Msys2Applicable)) {
         $script:SkipCount++
-        Write-Host '[SKIP] MSYS2'
+        Write-Host "[SKIP] MSYS2 (未找到 $($script:Msys2Root))"
         return
     }
     $etc = Join-Path $script:Msys2Root 'etc'
@@ -922,13 +978,15 @@ function Invoke-Install {
     Install-VsCode
     Install-Git
     Install-GitHub
-    Write-Host ("完成: 更新 {0} 项，已是最新 {1} 项，跳过 {2} 项，警告 {3} 项" -f $script:ChangeCount, $script:UnchangedCount, $script:SkipCount, $script:WarnCount)
+    Write-Host ("完成: 更新 {0} 项，已是最新 {1} 项，跳过 {2} 项，警告 {3} 项，错误 {4} 项" -f $script:ChangeCount, $script:UnchangedCount, $script:SkipCount, $script:WarnCount, $script:ErrorCount)
     if ($DryRun) {
         Write-Host '预演模式: 未修改任何文件'
     }
     elseif ($script:BackupDir) {
         Write-Host "备份目录: $($script:BackupDir)"
     }
+    if ($script:ErrorCount -gt 0) { return 1 }
+    return 0
 }
 
 function Invoke-Status {
@@ -940,8 +998,8 @@ function Invoke-Status {
     Get-VsCodeStatus
     Get-GitStatus
     Get-GitHubStatus
-    Write-Host ("状态: {0} 项已同步，{1} 项需要同步，{2} 项跳过，{3} 项警告" -f $script:OkCount, $script:DriftCount, $script:SkipCount, $script:WarnCount)
-    if ($script:DriftCount -gt 0) { return 1 }
+    Write-Host ("状态: {0} 项已同步，{1} 项需要同步，{2} 项跳过，{3} 项警告，{4} 项错误" -f $script:OkCount, $script:DriftCount, $script:SkipCount, $script:WarnCount, $script:ErrorCount)
+    if ($script:DriftCount -gt 0 -or $script:ErrorCount -gt 0) { return 1 }
     return 0
 }
 
@@ -955,8 +1013,10 @@ function Invoke-Uninstall {
     Uninstall-GitHub
     $script:SkipCount++
     Write-Host '[SKIP] VS Code 的代理键清理不做自动回滚；如需恢复请从备份目录手动还原'
-    Write-Host ("完成: 移除/还原 {0} 项，无需改动 {1} 项，跳过 {2} 项，警告 {3} 项" -f $script:RemovedCount, $script:UnchangedCount, $script:SkipCount, $script:WarnCount)
+    Write-Host ("完成: 移除/还原 {0} 项，无需改动 {1} 项，跳过 {2} 项，警告 {3} 项，错误 {4} 项" -f $script:RemovedCount, $script:UnchangedCount, $script:SkipCount, $script:WarnCount, $script:ErrorCount)
     if ($DryRun) { Write-Host '预演模式: 未修改任何文件' }
+    if ($script:ErrorCount -gt 0) { return 1 }
+    return 0
 }
 
 try {
@@ -970,11 +1030,11 @@ try {
         exit $code
     }
     if ($Uninstall) {
-        Invoke-Uninstall
-        exit 0
+        $code = Invoke-Uninstall
+        exit $code
     }
-    Invoke-Install
-    exit 0
+    $code = Invoke-Install
+    exit $code
 }
 catch {
     Write-Host ("[FATAL] " + $_.Exception.Message)

@@ -2,7 +2,7 @@
 # Dot-sourced by scripts/sync_terminal_proxy.ps1 and tests/run-tests.ps1.
 # Compatible with Windows PowerShell 5.1 and PowerShell 7+.
 
-$script:SyncTerminalProxyVersion = '1.1.0'
+$script:SyncTerminalProxyVersion = '1.2.0'
 
 # ---------------------------------------------------------------------------
 # Windows system proxy -> normalized snapshot

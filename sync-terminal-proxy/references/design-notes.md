@@ -119,15 +119,16 @@ tag 取值：`git-bash`（`~/.bash_profile`、`~/.bashrc`）、`msys2`（`/etc/b
 
 | 模式 | 行为 | 退出码 |
 | --- | --- | --- |
-| 默认（安装/同步） | 写入/更新所有适用目标；仅当内容变化时备份并写入；重复执行输出 `更新 0 项` | 成功 0，异常 1 |
+| 默认（安装/同步） | 写入/更新所有适用目标；仅当内容变化时备份并写入；重复执行输出 `更新 0 项` | 成功 0，存在错误（如 MSYS2 默认探测失败）或异常 1 |
 | `-DryRun` | 打印 `[DRY-RUN]` 动作，不写文件、不创建备份、不删除 | 同对应模式 |
-| `-Status` | 只读比对模板/受管块/JSONC 代理键；`[OK]` / `[DRIFT]` / `[SKIP]` / `[WARN]` | 无漂移 0，有漂移 1 |
-| `-Uninstall` | 移除受管块、本技能生成的同步脚本；剥空后的文件删除（保留 `.ssh` 目录）；不回滚 VS Code 设置 | 成功 0 |
+| `-Status` | 只读比对模板/受管块/JSONC 代理键；`[OK]` / `[DRIFT]` / `[SKIP]` / `[WARN]` / `[ERROR]` | 无漂移且无错误 0，有漂移或错误 1 |
+| `-Uninstall` | 移除受管块、本技能生成的同步脚本；剥空后的文件删除（保留 `.ssh` 目录）；不回滚 VS Code 设置 | 成功 0，存在错误或异常 1 |
 | `-Status -Uninstall` | 参数冲突 | 2 |
 
 - 备份目录：`%USERPROFILE%\.sync-terminal-proxy\backup\<yyyyMMdd-HHmmss>\<路径扁平化文件名>`，仅在真正修改已有文件时创建。
-- 目标目录不存在时（如未安装 MSYS2 或 VS Code），自动跳过并计入「跳过」，不视为漂移；Git 与 GitHub 的目标文件不存在时会按需创建（仅在系统代理启用时），系统代理未启用时视为无代理配置。
-- 测试参数 `-UserHome` / `-Msys2Root` / `-PowerShellProfile` / `-VsCodeUserDir` / `-ConnectExe` 允许把全部写入重定向到临时沙箱（`-ConnectExe` 在沙箱中指向一个桩文件，避免依赖真实 Git 安装路径）。
+- MSYS2 根目录探测（`Find-Msys2Root`）：未指定 `-Msys2Root` 且未 `-SkipMsys2` 时，按默认候选 `C:\msys64` → `D:\msys64` 顺序取第一个存在的目录（可用 `-Msys2SearchRoots` 覆盖候选列表）。候选都不存在时 MSYS2 目标输出 `[ERROR]`（计入「错误」，其它目标继续处理，汇总行带「错误 E 项」，最终退出码 1）；`-SkipMsys2` 时按显式跳过输出 `[SKIP] MSYS2 (已指定 -SkipMsys2)`，不报错；显式 `-Msys2Root` 指向不存在的目录时仍按跳过处理（`[SKIP] MSYS2 (未找到 …)`）。
+- 其它可选目标目录不存在时（如未安装 VS Code，或显式 `-Msys2Root` 不存在），自动跳过并计入「跳过」，不视为漂移；Git 与 GitHub 的目标文件不存在时会按需创建（仅在系统代理启用时），系统代理未启用时视为无代理配置。
+- 测试参数 `-UserHome` / `-Msys2Root` / `-Msys2SearchRoots` / `-PowerShellProfile` / `-VsCodeUserDir` / `-ConnectExe` 允许把全部写入重定向到临时沙箱（`-ConnectExe` 在沙箱中指向一个桩文件，避免依赖真实 Git 安装路径；`-Msys2SearchRoots` 让默认探测逻辑也在沙箱目录上验证，不触碰真实 `C:\msys64` / `D:\msys64`）。
 
 ## 自测覆盖（tests/run-tests.ps1）
 
@@ -138,4 +139,5 @@ tag 取值：`git-bash`（`~/.bash_profile`、`~/.bashrc`）、`msys2`（`/etc/b
   - 状态：同步后六个目标全 `[OK]` 且退出 0；注入漂移（VS Code env 加回 `HTTP_PROXY`、Shell 脚本被改、Git/GitHub 受管块被改）后退出 1 并报告 `[DRIFT]`，重装修复后恢复 0；
   - 卸载：受管块移除、用户内容保留、仅含受管块的文件删除（保留 `.ssh` 目录）、VS Code 设置不回滚、Git/SSH 原配置逐字节恢复；
   - 预演：不产生文件（含 `.gitconfig`、`.ssh/config`）/备份/改动；非托管加载行保持不变且状态视为已同步；手动全局 `http.proxy` 与作用于 `github.com` 的 `ProxyCommand` 保留原样并告警；URL 级代理配置仅告警且仍写入全局 Git 受管块；`-Status -Uninstall` 退出 2；缺少 MSYS2/VS Code 目录时跳过且状态退出 0；`-SkipGit` / `-SkipGitHub` 生效。
-- 兼容性：同一套测试在 Windows PowerShell 5.1 与 PowerShell 7 下均通过（脚本 UTF-8 BOM 以兼容 5.1 解析中文）。当前基线：185 条断言全部通过。
+  - MSYS2 默认探测：`Find-Msys2Root` 候选顺序与空结果；未传 `-Msys2Root` 时第一个候选不存在自动落到第二个并写入其目标、多个候选存在优先第一个；候选都不存在时输出 `[ERROR] MSYS2`、计入错误计数、其它目标继续处理、安装/状态/卸载退出码 1、不出现 `[SKIP] MSYS2`；`-SkipMsys2` 抑制报错并退出 0。
+- 兼容性：同一套测试在 Windows PowerShell 5.1 与 PowerShell 7 下均通过（脚本 UTF-8 BOM 以兼容 5.1 解析中文）。当前基线：207 条断言全部通过。

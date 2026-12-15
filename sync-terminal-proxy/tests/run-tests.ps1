@@ -560,6 +560,71 @@ Assert-True ($resSkip.Text.Contains('[SKIP] MSYS2') -and $resSkip.Text.Contains(
 $stSkip = Invoke-Main (Merge-Params $args4 @{ Status = $true })
 Assert-Equal 0 $stSkip.Code '缺少可选目标时状态检查退出码 0'
 
+# MSYS2 默认探测规则：C:\msys64 -> D:\msys64，都找不到时报错
+Assert-True ($script:Msys2DefaultSearchRoots.Count -eq 2 -and $script:Msys2DefaultSearchRoots[0] -eq 'C:\msys64' -and $script:Msys2DefaultSearchRoots[1] -eq 'D:\msys64') 'MSYS2 默认探测顺序为 C:\msys64、D:\msys64'
+$probeRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('sync-terminal-proxy-tests-probe-' + [Guid]::NewGuid().ToString('N'))
+$sandboxCleanup += $probeRoot
+$probeC = Join-Path (Join-Path $probeRoot 'C') 'msys64'
+$probeD = Join-Path (Join-Path $probeRoot 'D') 'msys64'
+Assert-True ($null -eq (Find-Msys2Root -Candidates @($probeC, $probeD))) 'Find-Msys2Root：候选都不存在返回 null'
+[void](New-Item -ItemType Directory -Path $probeD -Force)
+Assert-Equal $probeD (Find-Msys2Root -Candidates @($probeC, $probeD)) 'Find-Msys2Root：第一个候选不存在时落到第二个'
+[void](New-Item -ItemType Directory -Path $probeC -Force)
+Assert-Equal $probeC (Find-Msys2Root -Candidates @($probeC, $probeD)) 'Find-Msys2Root：多个候选存在时取第一个'
+
+# 未传 -Msys2Root：第一个候选不存在时自动落到第二个候选（D:\msys64 规则）
+$sbDetect = New-Sandbox
+$sandboxCleanup += $sbDetect.Root
+$argsDetect = Get-CommonArgs $sbDetect
+[void]$argsDetect.Remove('Msys2Root')
+$argsDetect['Msys2SearchRoots'] = @((Join-Path $sbDetect.Root 'absent-c\msys64'), $sbDetect.Msys2)
+$resDetect = Invoke-Main $argsDetect
+Assert-Equal 0 $resDetect.Code '默认探测到第二个候选时安装退出码 0'
+Assert-True (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $sbDetect.Msys2 'etc') 'profile.d') 'zz-system-proxy.sh')) '默认探测命中第二个候选时写入其 MSYS2 目标'
+Assert-True ($resDetect.Text.Contains('错误 0 项')) '默认探测命中时错误计数为 0'
+$stDetect = Invoke-Main (Merge-Params $argsDetect @{ Status = $true })
+Assert-Equal 0 $stDetect.Code '默认探测命中时状态检查退出码 0'
+Assert-True ($stDetect.Text.Contains('[OK] MSYS2')) '默认探测命中时 MSYS2 状态为 OK'
+
+# 多个候选都存在时优先第一个（C:\msys64 优先于 D:\msys64）
+$sbPick = New-Sandbox
+$sandboxCleanup += $sbPick.Root
+$pickFirst = Join-Path $sbPick.Root 'first\msys64'
+$pickSecond = Join-Path $sbPick.Root 'second\msys64'
+foreach ($d in @($pickFirst, $pickSecond)) {
+    [void](New-Item -ItemType Directory -Path (Join-Path (Join-Path $d 'etc') 'profile.d') -Force)
+}
+$argsPick = Get-CommonArgs $sbPick
+[void]$argsPick.Remove('Msys2Root')
+$argsPick['Msys2SearchRoots'] = @($pickFirst, $pickSecond)
+$resPick = Invoke-Main $argsPick
+Assert-Equal 0 $resPick.Code '默认探测多个候选时安装退出码 0'
+Assert-True ((Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $pickFirst 'etc') 'profile.d') 'zz-system-proxy.sh')) -and -not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $pickSecond 'etc') 'profile.d') 'zz-system-proxy.sh'))) '多个候选存在时优先使用第一个'
+
+# 默认探测都找不到：报错提示、其它目标继续处理、退出码 1
+$sbMiss = New-Sandbox
+$sandboxCleanup += $sbMiss.Root
+$argsMiss = Get-CommonArgs $sbMiss
+[void]$argsMiss.Remove('Msys2Root')
+$miss1 = Join-Path $sbMiss.Root 'nope-c\msys64'
+$miss2 = Join-Path $sbMiss.Root 'nope-d\msys64'
+$argsMiss['Msys2SearchRoots'] = @($miss1, $miss2)
+$resMiss = Invoke-Main $argsMiss
+Assert-Equal 1 $resMiss.Code '默认探测都找不到时安装退出码 1'
+Assert-True ($resMiss.Text.Contains('[ERROR] MSYS2') -and $resMiss.Text.Contains($miss1) -and $resMiss.Text.Contains($miss2)) '默认探测失败输出 [ERROR] 并列出已检查的候选路径'
+Assert-True ($resMiss.Text.Contains('错误 1 项')) '默认探测失败计入错误计数'
+Assert-True ($resMiss.Text.Contains('[UPDATE] Git Bash')) '默认探测失败时仍继续同步其它目标'
+Assert-True (-not $resMiss.Text.Contains('[SKIP] MSYS2')) '默认探测失败不按跳过处理'
+$stMiss = Invoke-Main (Merge-Params $argsMiss @{ Status = $true })
+Assert-Equal 1 $stMiss.Code '默认探测都找不到时状态检查退出码 1'
+Assert-True ($stMiss.Text.Contains('[ERROR] MSYS2')) '状态检查同样给出 MSYS2 未找到报错'
+$unMiss = Invoke-Main (Merge-Params $argsMiss @{ Uninstall = $true })
+Assert-Equal 1 $unMiss.Code '默认探测都找不到时卸载退出码 1'
+Assert-True ($unMiss.Text.Contains('[ERROR] MSYS2')) '卸载同样给出 MSYS2 未找到报错'
+$resMissSkip = Invoke-Main (Merge-Params $argsMiss @{ SkipMsys2 = $true })
+Assert-Equal 0 $resMissSkip.Code '-SkipMsys2 时不再因未找到 MSYS2 报错'
+Assert-True ($resMissSkip.Text.Contains('[SKIP] MSYS2 (已指定 -SkipMsys2)')) '显式 -SkipMsys2 输出跳过原因'
+
 # -SkipGit / -SkipGitHub
 $resSkipGit = Invoke-Main (Merge-Params $args6 @{ SkipGit = $true; SkipGitHub = $true; Status = $true })
 Assert-Equal 0 $resSkipGit.Code '跳过 Git / GitHub 时状态检查退出码 0'

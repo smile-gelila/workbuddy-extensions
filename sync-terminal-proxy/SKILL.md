@@ -1,6 +1,6 @@
 ---
 name: sync-terminal-proxy
-version: 1.1.0
+version: 1.2.0
 display_name: 同步终端代理
 display_name_en: Sync Terminal Proxy
 description: "把 Windows 系统代理（WinINET 用户级设置）同步到 Git Bash、MSYS2、PowerShell 7、VS Code、Git 与 GitHub：安装后各终端每次启动自动读取注册表，导出 http_proxy / https_proxy / ftp_proxy / all_proxy / no_proxy 并标记 SYSTEM_PROXY_SYNC，子会话自动刷新，系统代理关闭时清理陈旧变量；清理 VS Code settings.json（含 profiles）里硬编码的 terminal.integrated.env.windows 代理键；在 ~/.gitconfig 维护 [http] proxy 受管块，在 ~/.ssh/config 维护 github.com 的 ProxyCommand 受管块（调用 Git 自带的 connect.exe 经 HTTP/SOCKS 代理）。支持预演（-DryRun）、只读状态检查（-Status）、卸载（-Uninstall）与修改前自动备份。当用户提到同步系统代理到终端、让 Git Bash / MSYS2 / Git / GitHub 走系统代理、PowerShell 7 的 Invoke-WebRequest 或 git/curl 不走代理、切换代理端口后终端或 git / GitHub SSH 还是旧代理、VS Code 终端代理被 terminal.integrated.env.windows 写死、清理环境里的 HTTP_PROXY/HTTPS_PROXY/NO_PROXY 等时使用。"
@@ -100,6 +100,10 @@ Windows 的系统代理（设置 → 网络和 Internet → 代理，或 Clash /
 7. **受管代码块**
    - 启动文件、PowerShell profile、`~/.gitconfig` 与 `~/.ssh/config` 使用 `# >>> sync-terminal-proxy: <tag> >>>` … `# <<< sync-terminal-proxy: <tag> <<<` 包裹（tag：`git-bash`、`msys2`、`powershell`、`git`、`github`），重复安装只原位替换该块；卸载只移除该块，保留用户原有内容。
    - 旧式未托管的加载行（如之前手写的一行 source）会被识别：文件只有代理内容时迁移为受管块；文件还含其它用户内容时保持原样并在状态中视为已加载。
+8. **MSYS2 根目录探测**
+   - 未指定 `-Msys2Root` 且未指定 `-SkipMsys2` 时，按 `C:\msys64` → `D:\msys64` 顺序取第一个存在的目录；也可用 `-Msys2SearchRoots` 自定义候选及顺序。
+   - 候选都不存在时输出 `[ERROR] MSYS2: 未找到 MSYS2 安装目录（已依次检查 …）` 并计入错误：其它目标继续处理，但安装 / 状态检查 / 卸载最终退出码为 1。需用 `-Msys2Root <dir>` 指定安装位置，或用 `-SkipMsys2` 明确跳过。
+   - 显式 `-Msys2Root` 指向不存在的目录时仍按跳过处理（`[SKIP] MSYS2 (未找到 …)`）。
 
 ## 标准流程
 
@@ -150,7 +154,8 @@ ssh -G github.com | Select-String -Pattern '^proxycommand '   # 应显示 connec
 | `-Status` | 只读检查，输出 `[OK]` / `[DRIFT]` / `[SKIP]` / `[WARN]`；全同步退出 0，有漂移退出 1 |
 | `-Uninstall` | 移除受管代码块、本技能写入的 Shell 同步脚本与 PowerShell 受管块，并移除 `~/.gitconfig`、`~/.ssh/config` 受管块 |
 | `-UserHome <dir>` | 覆盖用户主目录（默认 `$env:USERPROFILE`），同时影响 `~/.bashrc`、`~/.gitconfig`、`~/.ssh/config` |
-| `-Msys2Root <dir>` | 覆盖 MSYS2 根目录（默认 `C:\msys64`）；目录不存在时自动跳过 |
+| `-Msys2Root <dir>` | 覆盖 MSYS2 根目录；未指定时按 `C:\msys64` → `D:\msys64` 顺序自动探测，都找不到时输出 `[ERROR]` 并以退出码 1 结束（可用 `-SkipMsys2` 跳过）；显式指定的目录不存在时自动跳过 |
+| `-Msys2SearchRoots <dir[]>` | 自动探测的候选根目录列表，默认 `C:\msys64`、`D:\msys64`，按顺序取第一个存在的目录 |
 | `-PowerShellProfile <file>` | 覆盖 PowerShell 7 profile 路径（默认 `<Documents>\PowerShell\profile.ps1`） |
 | `-VsCodeUserDir <dir>` | 覆盖 VS Code 用户配置目录（默认 `%APPDATA%\Code\User`） |
 | `-ConnectExe <file>` | 覆盖 GitHub SSH 代理使用的 `connect.exe` 路径（默认自动查找 Git for Windows） |
@@ -160,9 +165,9 @@ ssh -G github.com | Select-String -Pattern '^proxycommand '   # 应显示 connec
 
 ## 输出约定与退出码
 
-- 行前缀：`[OK]`（已最新）、`[UPDATE]`（已写入）、`[DRY-RUN]`（预演）、`[DRIFT]`（状态检查发现需同步）、`[REMOVE]` / `[RESTORE]`（卸载）、`[SKIP]`（目标不适用或被跳过）、`[WARN]`（如显式 `http.proxy` 或不认识的旧文件）、`[FATAL]`（异常）。
-- 退出码：安装成功 `0`、异常 `1`；状态检查全同步 `0`、存在漂移 `1`、参数冲突 `2`；卸载成功 `0`。
-- 结尾汇总行固定包含 `更新 N 项，已是最新 M 项，跳过 K 项，警告 W 项`（安装）或 `状态: A 项已同步，B 项需要同步…`（状态检查），便于脚本解析与幂等断言（二次安装输出 `更新 0 项`）。
+- 行前缀：`[OK]`（已最新）、`[UPDATE]`（已写入）、`[DRY-RUN]`（预演）、`[DRIFT]`（状态检查发现需同步）、`[REMOVE]` / `[RESTORE]`（卸载）、`[SKIP]`（目标不适用或被跳过）、`[WARN]`（如显式 `http.proxy` 或不认识的旧文件）、`[ERROR]`（如未指定 `-Msys2Root` 时默认探测不到 MSYS2，其它目标继续处理）、`[FATAL]`（异常）。
+- 退出码：安装成功 `0`、存在错误或异常 `1`；状态检查全同步 `0`、存在漂移或错误 `1`、参数冲突 `2`；卸载成功 `0`、存在错误或异常 `1`。
+- 结尾汇总行固定包含 `更新 N 项，已是最新 M 项，跳过 K 项，警告 W 项，错误 E 项`（安装）、`状态: A 项已同步，B 项需要同步，C 项跳过，D 项警告，E 项错误`（状态检查）或 `移除/还原 …，无需改动 …，跳过 …，警告 …，错误 …`（卸载），便于脚本解析与幂等断言（二次安装输出 `更新 0 项`）。
 
 ## 备份与回滚
 
