@@ -264,6 +264,10 @@ ls -l "$(git config --get core.hooksPath)/commit-msg"   # does it exist and is i
 
 **What about submodules?** A `--global` install applies to submodules as well. If a submodule sets its own repository-level `core.hooksPath`, that setting wins.
 
+**How to choose the language for commit messages?** Match the conditions in order: 1) Use the language specified by the user; 2) Refer to the primary language of the last three commit messages; 3) Default to English.
+
+**What granularity should commits be split into?** Split changes: group related changes into a single commit, ideally one logical unit of change rather than a mix of unrelated edits. For example, adding a new feature. Commit groups in batches: commit each group in dependency order. For example, if adding two features A and B where B logically depends on A, commit A and then B.
+
 
 ## Layout
 
