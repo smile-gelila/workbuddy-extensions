@@ -1,10 +1,10 @@
 ---
 name: business-finance-brief
-version: 1.2.3
+version: 1.4.2
 display_name: 商业财经简报
 display_name_en: Business & Finance Brief
-description: "生成商业财经简报（日报 / 周报 / 月报 / 近一日 / 近两日 / 近一周 / 近一月 / 自定义区间）：多源检索统计窗口内的商业财经要闻，按事件影响力 40%、市场关注度 25%、时效性 15%、传播热度 20% 四维加权评分，去重排序后保留最多 64 条，输出含「中美证券市场行情」图表的响应式单文件 HTML 报告，交付前跑机器校验，并可覆盖同步到资料库。当用户提到商业财经简报、商业财经日报/周报/月报、business & finance brief 时使用。"
-description_en: "Generate a business & finance brief (daily / weekly / monthly / rolling N days / custom range): research the window's business & finance news, score each item on impact 40%, attention 25%, timeliness 15%, buzz 20%, dedupe and keep up to 64 items, render a responsive single-file HTML report with a China/US market dashboard, validate it before delivery, then sync it to the Library by overwriting the same node."
+description: "生成商业财经简报（日报 / 周报 / 月报 / 近一日 / 近两日 / 近一周 / 近一月 / 自定义区间）：多源检索统计窗口内的商业财经要闻，按事件影响力 40%、市场关注度 25%、时效性 15%、传播热度 20% 四维加权评分，去重排序后保留最多 64 条，输出含「中美证券市场行情」图表的响应式单文件 HTML 报告，交付前跑机器校验，并把报告 HTML 原文件上传到 ima 个人知识库「新闻资讯」，条目标题与输出报告文件名完全一致（含日期与 .html），同名只更新内容，不新建笔记。当用户提到商业财经简报、商业财经日报/周报/月报、business & finance brief 时使用。"
+description_en: "Generate a business & finance brief (daily / weekly / monthly / rolling N days / custom range): research the window's business & finance news, score each item on impact 40%, attention 25%, timeliness 15%, buzz 20%, dedupe and keep up to 64 items, render a responsive single-file HTML report with a China/US market dashboard, validate it before delivery, then upload the report HTML file itself to the ima personal knowledge base \"新闻资讯\" with the entry title exactly equal to the output report filename (date and .html included), replacing the same-title entry in place without creating new notes."
 agent_created: true
 ---
 
@@ -17,7 +17,7 @@ agent_created: true
 - 用户要求「商业财经简报 / 商业财经日报/周报/月报 / business & finance brief」
 - 用户要求「近三天 / 最近一周的商业财经要闻」，或给定起止日期要一个区间简报
 - 用户要求延续已有的「商业财经」报告体系，或在其上改版式、改条目、补行情
-- 需要把成稿的报告覆盖同步到资料库
+- 需要把成稿的报告 HTML 文件同步到 ima 个人知识库「新闻资讯」（条目标题与报告文件名完全一致，同名只更新内容、不新建笔记）
 
 报告类型由用户指令决定，缺省为**日报**：
 
@@ -120,22 +120,24 @@ python "$SKILL_DIR/scripts/check_report.py" "<上一步的产物>.html"
 4. 1440px 与 390px 两个宽度下无横向滚动、无文字溢出；副标题第二行不折行
 5. 打印预览下筛选栏与原文链接隐藏，卡片不跨页断裂
 
-### 第 6 步 · 同步资料库
+### 第 6 步 · 同步到 ima 个人知识库「新闻资讯」
 
 ```bash
-python "$SKILL_DIR/scripts/sync_to_library.py" "<上一步的产物>.html" --if-changed
+python "$SKILL_DIR/scripts/sync_to_ima.py" "<上一步的产物>.html" --if-changed
 ```
 
-同步按「先查同名、再决定动作」执行：
+把报告同步到 ima 个人知识库，按「条目标题与输出报告文件名完全一致 + 同名只更新内容、不新建笔记」执行：
 
-- **资料库无同名文件** → 上传新文件（`action=created`）
-- **资料库已有同名文件** → 用 `--node-block-id` 原地覆盖该节点内容，生成新版本、分享链接不变，**绝不再新建条目**（`action=updated`）
-- 同名判断以资料库实时列表为准（文件名精确匹配，其次标题），本地 `.library_sync.json` 只是加速缓存；登记丢失或节点失效都会自动改按同名匹配，不会重复上传
-- `--if-changed` 只在「内容未变且同名节点仍存在」时跳过（`action=unchanged`）
-- 首次导入落在「我的资料」，需要其他空间时加 `--space-id`；可用 `--dry-run` 先看判定结果（`would_create` / `would_update`）而不写入
-- 同名节点存在但账号无管理员权限时后端返回 `56161`，脚本报错并**不新建**，避免产生重复条目
-- 成功后把 `LIB_OK` 里的链接回报给用户；`duplicates` 大于 1 说明库里原本就有多条同名，按提示人工清理
-- 产物旁的 `.json` 数据副本请一起留着，改一条重渲染时不用重写全文
+- **同步标题**：与输出报告文件名**逐字符一致**（含日期与 `.html` 扩展名），例如 `商业财经 日报 20261217.html` → 条目在 ima 里显示为 `商业财经 日报 20261217.html`。`create_media` 的 `file_name` 与 `add_knowledge` 的 `title` 都传这个完整文件名；入库后脚本回读条目，若平台给标题加了时间戳后缀、去掉了扩展名或沿用了旧标题，立即用 `rename_knowledge` 改回完整文件名。需要覆盖时用 `--title` 指定。
+- **首次同步**：目标知识库「新闻资讯」中没有该标题 → 直接上传报告 HTML 原文件（`text/html`、`media_type=20`）新建一个条目（`action=created`），ima 会解析并在客户端内提供 HTML 预览。
+- **后续同步**：已有同名条目 → 上传新版本 HTML 并带 `duplicate_name_strategy=REPLACE` 原地替换内容（`action=updated`），**绝不再新建笔记/条目**；ima 的重名匹配是标题逐字符相等，所以标题必须保持完全一致。
+- **旧标题条目兼容**：升级本规则前同步过的条目若仍是旧标题（去掉 `.html` 的文件名主干，如 `商业财经 日报 20261217`），脚本先 `rename_knowledge` 把它原地改名为完整文件名，再按同名 `REPLACE` 更新内容，仍是同一条目、不新增重复；`IMA_OK` 里会带 `renamed_from`。若新旧标题条目同时存在或旧标题不止一条，脚本报错不写入，需先在 ima 人工清理到一条。
+- **同步内容**：直接上传报告 HTML 原文件本体（CSS/JS 内联的单文件），保留交互与图表，不再依赖 `.json` 数据副本生成 Markdown 快照。
+- **知识库定位**：默认按名称精确匹配个人知识库 `新闻资讯`（可用 `--kb-name` 改）；找不到会报错并列出搜索到的知识库名称，不会乱写。
+- `--if-changed` 只在「内容哈希未变且同名条目仍在」时跳过（`action=unchanged`）；`--dry-run` 只判定 `would_create` / `would_update` 不写入。
+- 写入前若发现同名条目已多于 1 条、旧标题条目多于 1 条、或新旧标题条目同时存在，或写入后复核发现同名/旧标题条目残留，脚本直接报错并**不继续制造重复**；需先在 ima 人工清理到只剩一条再同步。
+- **凭证**：在 <https://ima.qq.com/agent-interface> 获取 Client ID 与 API Key，设置环境变量 `IMA_OPENAPI_CLIENTID`、`IMA_OPENAPI_APIKEY`，或写入 `~/.config/ima/client_id` 与 `~/.config/ima/api_key`。凭证只发往 `ima.qq.com` 与 `create_media` 返回的腾讯云 COS 上传地址，不写入日志。若本机无 OpenAPI 凭证但 WorkBuddy 的 `ima-mcp` 连接器已连接，也可直接用该连接器完成上传入库（`create_media` → 预签名直传 → `add_knowledge`，`title`/`file_name` 传报告完整文件名（含 `.html`），同名已有条目时带 `DUPLICATE_NAME_STRATEGY_REPLACE`）。
+- 成功后把 `IMA_OK` 里的 `action`、`title`、`kb_name`、`media_id` 回报给用户；失败会输出 `IMA_ERR ...` 并以非 0 退出，如实说明，不得谎称已同步。
 
 ## 硬性约束
 
@@ -146,6 +148,7 @@ python "$SKILL_DIR/scripts/sync_to_library.py" "<上一步的产物>.html" --if-
 - 单文件 HTML，CSS/JS 内联，不引外部 CDN、字体、图片、音视频或 `<object>` 等外部资源（校验会扫描 `url()` 与 `src`/`data` 外链）。
 - 简体中文；数字用阿拉伯数字；金额用「亿元 / 万亿港元 / 亿美元」等规范单位。
 - 行情板块数字必须与条目内已核实的数据一致，不得为图表单独编数。涨红跌绿，正向右、负向左。
+- 同步到 ima 时条目标题与输出报告文件名完全一致（含日期与 `.html` 扩展名）；同名条目只更新内容，绝不新建重复笔记/条目。
 
 ## 文件结构
 
@@ -155,7 +158,7 @@ business-finance-brief/
 ├── scripts/
 │   ├── build_report.py        # brief.json → 单文件 HTML（含全部样式与交互）
 │   ├── check_report.py        # 交付前校验：结构、锚点、分类、配色、刻度
-│   ├── sync_to_library.py     # 同名检测 + 覆盖式同步（无同名才新建）
+│   ├── sync_to_ima.py         # 上传报告 HTML 原文件到 ima 个人知识库「新闻资讯」：条目标题与报告文件名完全一致，同名只更新内容
 │   └── selftest.py            # 改脚本后自测：三模式 + 预设 + 边界
 ├── references/
 │   ├── scoring.md             # 检索矩阵、四维打分锚点、去重与剔除规则
@@ -182,6 +185,10 @@ business-finance-brief/
 | 近一日与日报窗口重叠 | 近一日是滚动两日（昨日 00:00 至当前，跨两个自然日），与今日 00:00 起的日报重叠；这是既有语义，不要改预设，按需选日报或近一日 |
 | check_report 提示「其他」分类 | `--lax` 归类的产物会 PASS 但带 WARN；严格交付需把「其他」重新归入七类后重渲染 |
 | 自定义 `window_text` 没生效 | 文本必须包含计算出的窗口起始日与「数据截至」时分秒，否则脚本回退自动文本并告警 |
-| 同步后资料库出现两条 | 先跑 `--dry-run` 看 `duplicates`；新版脚本按同名覆盖，不再新建。历史遗留的重复条目需在资料库手动清理，保留最新那条 |
-| 同步报 `56161` | 同名文件存在但当前账号无该空间管理员权限，覆盖被拒；脚本不会退化成新建，换有权限的账号或空间再试 |
-| 找不到 import_html.py | 设环境变量 `WB_LIBRARY_IMPORTER` 指向该脚本完整路径 |
+| 同步报「缺少 ima OpenAPI 凭证」 | 在 <https://ima.qq.com/agent-interface> 获取 Client ID / API Key，设环境变量 `IMA_OPENAPI_CLIENTID`、`IMA_OPENAPI_APIKEY`，或写入 `~/.config/ima/client_id` 与 `~/.config/ima/api_key` |
+| 同步报「未找到名为新闻资讯的知识库」 | 确认 ima 个人知识库里已创建「新闻资讯」，或用 `--kb-name` 指定实际名称；可先 `--dry-run` 验证 |
+| 同步后出现两条同名条目 | 脚本写入前后都会复核同名数量，超过 1 条直接报错不写入；先在 ima 人工删到只剩一条，再重跑 `--if-changed` |
+| ima 里条目名少了 `.html` 或是旧标题 | 脚本入库后会回读并 `rename_knowledge` 改回与报告文件名一致的完整标题；若仍不一致看 stderr 的「标题纠偏失败」，在 ima 手动改名后再重跑 `--if-changed` |
+| 同步报「同时存在…与旧标题条目」 | 库里同一份报告有新旧两条，先在 ima 人工删到只剩一条（建议留完整文件名那条），再重跑 |
+| 同步后 HTML 条目预览为空白 | ima 解析 HTML 是异步的，`media_state=1 / parse_progress<100` 表示仍在解析；等状态变为 `MEDIA_PARSE_SUCCESS` 后再看，不要重复上传 |
+| `--if-changed` 没有跳过 | 本地 `.ima_sync.json` 登记丢失或同名条目 `media_id` 变了；重跑会按同名 REPLACE 更新，不会新建 |
