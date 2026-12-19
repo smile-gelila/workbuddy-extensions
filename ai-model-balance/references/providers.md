@@ -48,7 +48,7 @@
 ## DeepSeek
 
 - 页面：`https://platform.deepseek.com/usage`（未登录会跳到 `/sign_in`）
-- 登录态：localStorage 的 `userToken`（页面脚本对同源请求自动加 `Authorization: Bearer <token>`）；页面内同源 `fetch` 即可复用。
+- 登录态：localStorage 的 `userToken`，实际存的是带版本的 JSON 包装 `{"value":"<token>","__version":"..."}`（需取 `.value`，兼容旧版纯字符串）。接口要求请求头 `Authorization: Bearer <token>`（页面自己的请求拦截器会加；页面上下文里直接 `fetch` 不会自动带，需读 `localStorage.getItem('userToken')` 解析后手动附带）。缺请求头返回 `code=40002` / `Missing Token`，把原始包装串直接当令牌则返回 `code=40003` / `Authorization Failed`，两者都会导致已登录被误判为未登录。
 - 取数（同源 `GET`）：
 
 | 接口 | 用途 |
@@ -119,8 +119,8 @@
 
 | 输出项 | 计算 |
 | --- | --- |
-| `fiveHour`（5h 限额） | 剩余百分比 `current_interval_remaining_percent`（缺省 `current_interval_total_percent`，再缺省 100）；`used = round(100 − 剩余)`，展示 `总额度 100% · 已用 {used}%`；`current_interval_status === 3` 时为无限制（展示「无限制」）；`resetAt` 取 `end_time` |
-| `weekly`（周限额） | 剩余百分比 `current_weekly_remaining_percent`（同上兜底）；`used = round(100 − 剩余)`；`current_weekly_status === 3` 为无限制；`resetAt` 取 `weekly_end_time` |
+| `fiveHour`（5h 限额） | 对照页面 `queryPercent`：总额度 `current_interval_total_percent`（缺失或 ≤0 记 100），已用 `current_interval_used_percent`（缺失记 0），展示 `总额度 {total}% · 已用 {used}%`；`current_interval_status === 3` 时为无限制（展示「无限制」）；`resetAt` 取 `end_time`。兼容旧版只有 `*_remaining_percent` 时按 `100 − 剩余` 计算 |
+| `weekly`（周限额） | 总额度 `current_weekly_total_percent`，已用 `current_weekly_used_percent`（同样口径与兜底）；`current_weekly_status === 3` 为无限制；`resetAt` 取 `weekly_end_time` |
 | `video`（视频赠送） | 仅当存在 `model_name` 匹配 `/video/i` 且 `current_interval_total_count > 0` 的记录；`total = current_interval_total_count`，`used = max(0, total − current_interval_usage_count)`（页面把 `usage_count` 当剩余可用次数），展示 `{used} / {total} 已用` |
 
 - 页面实见：`5h 限额 总额度 100% · 已用 0% 4 小时 59 分钟后重置`、`周限额 总额度 100% · 已用 47% 5 天后重置`。倒计时按 `resetAt − 当前时间` 计算，展示规则与页面一致（`X 小时 Y 分钟后重置`，只剩一级时只写一级；`<= 0` 写「即将重置」）。
@@ -152,7 +152,8 @@
 ### 已知边界
 
 - 团队空间不提供套餐用量（页面会提示「套餐用量仅在个人空间展示」）：接口以个人空间 `group_id` 请求；若个人空间无权限或账号只有团队空间，配额 / 用量可能返回业务错误，此时按「部分数据获取失败」展示其余数据。
-- 配额接口返回的 `current_interval_total_percent` 语义在页面源码中只做兜底（默认 100），本工具与页面一致：已用百分比 = `100 − 剩余百分比`，`total` 固定 100。
+- 配额接口返回的 `current_interval_used_percent` / `current_weekly_used_percent` 即页面「已用 X%」；`current_*_total_percent` 即「总额度 X%」（缺失或 ≤0 时页面按 100 兜底，已用缺失按 0）。旧版响应只有 `*_remaining_percent` 时按 `100 − 剩余` 兼容。
+- `usage_overview` 的 `period` 参数必须是 `day` / `7d` / `30d`（传 `today` 会返回 `invalid params（2013）`），本工具在 `FETCH_SCRIPT` 内把 `today` 映射为 `day`。
 - 视频赠送的总量/已用为次数（`current_interval_total_count` / `current_interval_usage_count`），非百分比。
 
 ## 验证历史

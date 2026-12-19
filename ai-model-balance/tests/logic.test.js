@@ -28,10 +28,25 @@ test('parseArgs: 别名与平台顺序', () => {
 
 test('parseArgs: login / logout 规则', () => {
   assert.equal(parseArgs(['login', 'deepseek']).command, 'login');
-  assert.throws(() => parseArgs(['login']), CliUsageError);
-  assert.throws(() => parseArgs(['login', 'wb', 'ds']), CliUsageError);
+  assert.deepEqual(parseArgs(['login', 'deepseek']).providers, ['deepseek']);
+  // login 不指定平台 = 全部平台；也支持一次指定多个平台（同一窗口依次登录）
+  assert.deepEqual(parseArgs(['login']).providers, ['workbuddy', 'deepseek', 'minimax']);
+  assert.deepEqual(parseArgs(['login', 'wb', 'ds']).providers, ['workbuddy', 'deepseek']);
+  assert.deepEqual(parseArgs(['login', 'all']).providers, ['workbuddy', 'deepseek', 'minimax']);
   assert.deepEqual(parseArgs(['logout']).providers, ['workbuddy', 'deepseek', 'minimax']);
   assert.deepEqual(parseArgs(['logout', 'mm']).providers, ['minimax']);
+});
+
+test('buildLaunchOptions: 有头用真实视口（避免高 DPI 下 iframe 被裁切），无头用固定视口', () => {
+  const { buildLaunchOptions } = require('../scripts/lib/browser');
+  const headful = buildLaunchOptions({ headless: false, timeoutMs: 30000 });
+  assert.equal(headful.viewport, null);
+  assert.equal(headful.headless, false);
+  assert.equal(headful.executablePath, undefined);
+  const headless = buildLaunchOptions({ headless: true, timeoutMs: 30000, executablePath: 'C:/edge.exe' });
+  assert.deepEqual(headless.viewport, { width: 1440, height: 960 });
+  assert.equal(headless.headless, true);
+  assert.equal(headless.executablePath, 'C:/edge.exe');
 });
 
 test('parseArgs: 非法选项与非法平台报错', () => {

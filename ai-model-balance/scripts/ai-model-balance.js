@@ -105,21 +105,60 @@ function formatError(entry, err) {
 }
 
 async function cmdLogin(opts) {
-  const entry = runner.PROVIDERS.find((p) => p.id === opts.providers[0]);
-  process.stdout.write(`即将打开浏览器窗口，请登录 ${entry.label}（${entry.module.provider.loginUrl}）\n`);
-  process.stdout.write(entry.module.provider.loginHint + '\n');
-  process.stdout.write(`登录窗口最多等待 ${Math.round((opts.loginTimeoutSec || 300))} 秒；完成后会自动关闭。\n\n`);
+  const entries = opts.providers.map((id) => runner.PROVIDERS.find((p) => p.id === id));
+  const multi = entries.length > 1;
+  const timeoutSec = opts.loginTimeoutSec || 300;
 
-  let outcome;
+  // 多个平台共用同一个浏览器实例/窗口：每个平台一个标签页，登录完成后关掉该标签页，再切到下一个平台
+  if (multi) {
+    process.stdout.write(`即将打开一个浏览器窗口，依次登录 ${entries.length} 个平台（同一窗口内切换标签页，每个平台最多等待 ${timeoutSec} 秒）：\n`);
+    entries.forEach((e, i) => process.stdout.write(`  ${i + 1}. ${e.label}  ${e.module.provider.loginUrl}\n`));
+    process.stdout.write('请按终端提示在窗口内完成登录；全部完成后窗口会自动关闭。\n\n');
+  } else {
+    process.stdout.write(`即将打开浏览器窗口，请登录 ${entries[0].label}（${entries[0].module.provider.loginUrl}）\n`);
+    process.stdout.write(entries[0].module.provider.loginHint + '\n');
+    process.stdout.write(`登录窗口最多等待 ${timeoutSec} 秒；完成后会自动关闭。\n\n`);
+  }
+
+  let failed = 0;
+  let headlessUnavailable = false;
   try {
-    outcome = await runner.withBrowser({ headless: false, browser: opts.browser }, async (context, info) => {
+    await runner.withBrowser({ headless: false, browser: opts.browser }, async (context, info) => {
       if (info && info.headless) {
         // 没有图形界面可用时无法完成交互式登录
-        return { ok: false, reason: 'headless' };
+        headlessUnavailable = true;
+        return;
       }
-      return runner.loginProvider(context, entry, {
-        timeoutMs: (opts.loginTimeoutSec || 300) * 1000,
-      });
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        if (multi) process.stdout.write(`── [${i + 1}/${entries.length}] ${entry.label} ──\n`);
+
+        let outcome;
+        try {
+          outcome = await runner.loginProvider(context, entry, { timeoutMs: timeoutSec * 1000 });
+        } catch (err) {
+          // 用户关闭窗口导致浏览器上下文销毁等情况
+          outcome = { ok: false, reason: 'aborted' };
+        }
+
+        if (outcome.ok) {
+          process.stdout.write(`✓ ${entry.label} 登录成功，登录态已保存。\n\n`);
+          process.stdout.write(renderResult(outcome.result, { color: useColor(opts), time: nowText() }).join('\n') + '\n');
+          if (multi) process.stdout.write('\n');
+          continue;
+        }
+        failed++;
+        if (outcome.reason === 'aborted') {
+          process.stdout.write(`登录窗口被关闭，${entry.label} 未能确认登录成功。\n`);
+          break;
+        }
+        if (outcome.reason === 'error') {
+          process.stdout.write(`✗ ${entry.label} 登录后查询失败：${outcome.message}\n`);
+        } else {
+          process.stdout.write(`等待登录超时，${entry.label} 登录态未保存。请重试：${cliPrefix()} login ${entry.id}\n`);
+        }
+        if (multi) process.stdout.write('\n');
+      }
     });
   } catch (err) {
     if (err instanceof BrowserLaunchError) {
@@ -129,26 +168,11 @@ async function cmdLogin(opts) {
     }
     throw err;
   }
-  if (outcome.reason === 'headless') {
+  if (headlessUnavailable) {
     process.stdout.write('✗ 当前环境无法打开图形界面，登录需要在有桌面的环境（或带浏览器的终端）中执行。\n');
     return 1;
   }
-
-  if (outcome.ok) {
-    process.stdout.write(`✓ ${entry.label} 登录成功，登录态已保存。\n\n`);
-    process.stdout.write(renderResult(outcome.result, { color: useColor(opts), time: nowText() }).join('\n') + '\n');
-    return 0;
-  }
-  if (outcome.reason === 'aborted') {
-    process.stdout.write(`登录窗口被关闭，${entry.label} 未能确认登录成功。\n`);
-    return 1;
-  }
-  if (outcome.reason === 'error') {
-    process.stdout.write(`✗ ${entry.label} 登录后查询失败：${outcome.message}\n`);
-    return 1;
-  }
-  process.stdout.write(`等待登录超时，${entry.label} 登录态未保存。请重试：${cliPrefix()} login ${entry.id}\n`);
-  return 1;
+  return failed ? 1 : 0;
 }
 
 async function cmdStatus(opts) {

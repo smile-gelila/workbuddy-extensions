@@ -6,7 +6,8 @@ const { num, round } = require('../util');
  * DeepSeek 开放平台（用量页）
  * 页面：https://platform.deepseek.com/usage
  *
- * 数据来源（页面同一套接口，登录态是 localStorage.userToken，页面内同源 fetch 自动带 Bearer）：
+ * 数据来源（页面同一套接口，登录态是 localStorage.userToken；接口要求请求头 Authorization: Bearer <userToken>，
+ * 由页面内 FETCH_SCRIPT 读取 localStorage.userToken 后手动附带，直接 fetch 不会自动带上）：
  *   GET /api/v0/users/get_user_summary
  *       biz_data.normal_wallets[]  [{balance, currency}] -> "充值余额"
  *       biz_data.bonus_wallets[]   [{balance, currency}] -> "赠送余额"（余额 > 0 时展示）
@@ -197,8 +198,28 @@ function buildResult({ summary, amount, cost, period = 'today', range }) {
   return result;
 }
 
-/** 在页面上下文里发同源 GET（自动携带 Cookie 与 localStorage token 对应的 Authorization） */
+/**
+ * 在页面上下文里发同源 GET（自动携带 Cookie）。
+ * 注意：DeepSeek 接口鉴权用请求头 Authorization: Bearer <localStorage.userToken>，
+ * 前端自己的请求拦截器会加上它；直接 fetch 不会自动附带，所以这里要从 localStorage 读出令牌手动带上，
+ * 否则接口返回 code=40002 "Missing Token"，会被误判为未登录。
+ */
 const FETCH_SCRIPT = async ({ startSec, endSec, tzSec }) => {
+  // localStorage.userToken 可能是纯字符串（旧版），也可能是带版本的包装 {"value":"...","__version":"..."}
+  let token = '';
+  try {
+    const raw = localStorage.getItem('userToken') || '';
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        token = typeof parsed === 'string' ? parsed
+          : (parsed && typeof parsed.value === 'string' ? parsed.value : raw);
+      } catch (e) {
+        token = raw;
+      }
+    }
+  } catch (e) { /* ignore */ }
+  const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
   const get = async (path, params) => {
     const url = new URL(path, location.origin);
     for (const [k, v] of Object.entries(params || {})) url.searchParams.set(k, String(v));
@@ -206,7 +227,7 @@ const FETCH_SCRIPT = async ({ startSec, endSec, tzSec }) => {
       const res = await fetch(url.toString(), {
         method: 'GET',
         credentials: 'include',
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', ...authHeaders },
       });
       let json = null;
       try { json = await res.json(); } catch (e) { /* ignore */ }

@@ -64,6 +64,7 @@ agent_created: true
 - **登录态只在本机**：保存在 `~/.ai-model-balance/browser-profile` 的浏览器配置目录，不上传、不写入技能目录、不提交到仓库。不要打印、粘贴或落盘 Cookie / localStorage 原始值。
 - **不静默安装大件**：唯一依赖 `playwright-core` 缺失时，脚本会自动装到 `~/.ai-model-balance/deps`（约 14 MB，不下载浏览器内核），这是预期行为；不额外执行 `npx playwright install chromium` 之类的浏览器下载，除非用户明确要求。
 - **不并发乱跑**：避免同时跑多个登录窗口或查询（浏览器配置目录同一时刻只能被一个进程使用）；如遇占用提示，等另一个进程结束，不要反复重试刷屏。
+- **登录窗口是独立 Edge 实例**：登录态保存在独立配置目录（不读写用户日常 Edge 的配置），而 Chromium 同一配置目录只能由一个进程使用，因此无法接管已运行的日常 Edge，`login` 会以独立的 Edge 实例打开；需要登录多个平台时用一条 `login all`（或 `login wb ds mm`）在同一个窗口里依次完成，不要逐个平台重复启动。
 - **不创建定时任务或自动化**：余额查询由用户指令触发；用户要「每天提醒」时只给出命令建议，不擅自注册计划任务。
 
 ## 快速开始
@@ -73,6 +74,9 @@ agent_created: true
 node scripts/ai-model-balance.js login workbuddy
 node scripts/ai-model-balance.js login deepseek
 node scripts/ai-model-balance.js login minimax
+# 也可以只开一个窗口、依次登录多个平台（或全部）：登录完一个自动关掉该标签页，再切到下一个平台
+node scripts/ai-model-balance.js login all
+node scripts/ai-model-balance.js login wb mm
 
 # 2) 查询（默认命令 balance 可省略；不写平台 = 全部三个）
 node scripts/ai-model-balance.js                       # 查全部平台
@@ -211,6 +215,9 @@ ai-model-balance/
 | 提示「未登录或登录状态已过期」 | `node scripts/ai-model-balance.js login <平台>` 重新登录；登录窗口需要桌面环境 |
 | `login` 窗口里已登录但终端没反应 | 确认登录后页面已进入平台（WorkBuddy 个人中心 / DeepSeek 用量页 / MiniMax 控制台）；`login` 以用量接口可用为准，最多等 `--login-timeout` 秒（默认 300） |
 | 并发查询时拿不到刚登录的登录态 | 浏览器配置目录被另一个进程占用时，后启动的进程会退回临时目录做只读查询（不带登录态）；等前一个进程结束再查 |
+| 为什么登录窗口总是新开一个 Edge 实例 | 登录态存放在独立配置目录，Chromium 同一配置目录只能单进程使用，自动化也无法接管已在运行的日常 Edge；多平台请用 `login all` 在一个窗口内依次登录 |
+| `login all` 已在网页里登录成功却一直停在某个平台 | 多数是该平台探针判为未登录：DeepSeek 需从 `localStorage.userToken`（JSON 包装取 `.value`）读令牌并加 `Authorization: Bearer`，否则接口返回 40002/40003 被当未登录。更新技能后重新 `login` 或直接 `status` 验证 |
+| 登录页二维码显示不全 / 只剩一条 | 旧版有头窗口在高 DPI（如 200% 缩放）下强制 1x 视口模拟，导致跨域扫码 iframe 按 2 倍尺寸布局被裁切；现改为有头模式 `viewport: null`（使用真实窗口尺寸与系统 DPI）。更新技能后重新运行 `login` 即可 |
 | 首次运行等很久 | 首次会把 `playwright-core` 装到 `<数据目录>/deps`（约 14 MB），之后复用；离线环境见 `references/cli-reference.md` |
 | 找不到浏览器 | 安装 Edge 或 Chrome，或用 `--browser` / `AI_MODEL_BALANCE_BROWSER` 指定路径 |
 | 查询超时 | 加 `-t 90` 重试一次；先 `login` 一次再查更稳；不要因超时判定未登录 |

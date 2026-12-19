@@ -168,6 +168,31 @@ test('DeepSeek: 时间范围计算（东八区，今天 / 近 7 天）', () => {
   assert.equal(today2.startSec, Date.UTC(2026, 11, 20, 0, 0, 0) / 1000 - 28800);
 });
 
+test('DeepSeek: FETCH_SCRIPT 从 localStorage.userToken 读取令牌并附带 Authorization', async () => {
+  const calls = [];
+  const hadFetch = Object.prototype.hasOwnProperty.call(global, 'fetch');
+  const prevFetch = global.fetch;
+  const prevStorage = global.localStorage;
+  const prevLocation = global.location;
+  global.localStorage = { getItem: (k) => (k === 'userToken' ? JSON.stringify({ value: 'tok-123', __version: '1' }) : null) };
+  global.location = { origin: 'https://platform.deepseek.com' };
+  global.fetch = async (url, init) => {
+    calls.push({ url: String(url), headers: init.headers });
+    return { status: 200, json: async () => ({ code: 0, data: { biz_data: {} } }) };
+  };
+  try {
+    const r = await deepseek.FETCH_SCRIPT({ startSec: 1, endSec: 2, tzSec: 28800 });
+    assert.ok(r.summary);
+    assert.equal(calls.length, 3);
+    for (const c of calls) assert.equal(c.headers.Authorization, 'Bearer tok-123');
+    assert.ok(calls[1].url.includes('/api/v0/usage/by_api_key/amount?start=1&end=2&tz=28800'));
+  } finally {
+    if (hadFetch) global.fetch = prevFetch; else delete global.fetch;
+    if (prevStorage === undefined) delete global.localStorage; else global.localStorage = prevStorage;
+    if (prevLocation === undefined) delete global.location; else global.location = prevLocation;
+  }
+});
+
 test('MiniMax: 对照截图数据（配额 5h 已用 0%、周已用 47%，积分 2,650 = 充值积分 2,650，Token 139.05M，缓存 98.9%）', () => {
   const groups = { status: 200, json: { groups: [{ group_id: 'g1', is_default: true, group_name: '个人版' }], user_group_roles: {} } };
   const remains = {
@@ -219,6 +244,82 @@ test('MiniMax: 对照截图数据（配额 5h 已用 0%、周已用 47%，积分
   assert.match(text, /充值积分 2,650/);
   assert.match(text, /139\.05M Token/);
   assert.match(text, /98\.9%/);
+});
+
+test('MiniMax: 实测接口配额字段（used_percent 直接为已用：5h 0%、周 71%）', () => {
+  const remains = {
+    status: 200,
+    json: {
+      base_resp: { status_code: 0, status_msg: 'success' },
+      model_remains: [
+        {
+          model_name: 'general',
+          start_time: 1797696886291, end_time: 1797714886291, remains_time: 17999995,
+          current_interval_used_percent: '0%', current_interval_total_percent: '100%', current_interval_status: 1,
+          weekly_start_time: 1797503715865, weekly_end_time: 1798108515865, weekly_remains_time: 411629569,
+          current_weekly_used_percent: '71%', current_weekly_total_percent: '100%', current_weekly_status: 1,
+        },
+      ],
+    },
+  };
+  const r = minimax.buildResult({ remains });
+  const five = r.quotas.find((q) => q.key === 'fiveHour');
+  const week = r.quotas.find((q) => q.key === 'weekly');
+  assert.equal(five.used, 0);
+  assert.equal(five.total, 100);
+  assert.equal(five.unlimited, false);
+  assert.equal(week.used, 71);
+  assert.equal(week.total, 100);
+  assert.equal(week.unlimited, false);
+  assert.equal(week.resetAt, 1798108515865);
+  const text = renderResult(r, { color: false, time: '2026-12-20 00:11:14' }).join('\n');
+  assert.match(text, /总额度 100% · 已用 0%/);
+  assert.match(text, /总额度 100% · 已用 71%/);
+  assert.match(text, /周限额/);
+});
+
+test('MiniMax: 配额总额度百分比与缺失兜底（total 缺失记 100，used 缺失记 0）', () => {
+  const json = {
+    model_remains: [
+      {
+        model_name: 'general',
+        current_interval_total_percent: '150%', current_interval_used_percent: '20%',
+        current_weekly_used_percent: '35%',
+      },
+    ],
+  };
+  const quotas = minimax.parseQuotas(json);
+  assert.equal(quotas[0].total, 150);
+  assert.equal(quotas[0].used, 20);
+  assert.equal(quotas[1].total, 100);
+  assert.equal(quotas[1].used, 35);
+  // 旧版只给 remaining_percent 时仍按 100 - 剩余 兼容
+  const legacy = minimax.parseQuotas({ model_remains: [{ model_name: 'general', current_interval_remaining_percent: '80%', current_weekly_remaining_percent: '53%' }] });
+  assert.equal(legacy[0].used, 20);
+  assert.equal(legacy[1].used, 47);
+});
+
+test('MiniMax: FETCH_SCRIPT 的 usage_overview 传 day / 7d / 30d（today 会 invalid params）', async () => {
+  const calls = [];
+  const prevFetch = global.fetch;
+  global.fetch = async (url) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.includes('remains_percent')) return { status: 200, json: async () => ({ base_resp: { status_code: 0 }, model_remains: [] }) };
+    return { status: 200, json: async () => ({ base_resp: { status_code: 0 } }) };
+  };
+  try {
+    await minimax.FETCH_SCRIPT({ period: 'today', groupId: 'g1' });
+    await minimax.FETCH_SCRIPT({ period: '7d', groupId: 'g1' });
+    await minimax.FETCH_SCRIPT({ period: '30d', groupId: 'g1' });
+  } finally {
+    global.fetch = prevFetch;
+  }
+  const overview = calls.filter((u) => u.includes('/usage_overview'));
+  assert.equal(overview.length, 3);
+  assert.ok(overview[0].includes('period=day'));
+  assert.ok(overview[1].includes('period=7d'));
+  assert.ok(overview[2].includes('period=30d'));
 });
 
 test('MiniMax: 任一接口 401/1004 判定为未登录；积分接口失败抛错', () => {

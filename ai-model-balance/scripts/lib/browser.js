@@ -100,34 +100,53 @@ function isMissingBrowserError(err) {
  * 启动浏览器。默认使用持久化配置目录（保存各平台登录态）。
  * 若持久化目录被另一个查询进程占用，自动退回临时目录做只读查询（不影响已保存的登录态）。
  */
+const LAUNCH_ARGS = [
+  '--disable-blink-features=AutomationControlled',
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--disable-background-networking',
+  '--disable-features=Translate',
+  '--window-size=1440,960',
+];
+
+/**
+ * 组装 launchPersistentContext 的选项。
+ * 有头（登录）模式必须把 viewport 设为 null，让页面使用真实窗口尺寸与系统 DPI：
+ * Windows 高缩放（如 200%）下，如果同时做 1x 视口模拟（模拟视口 + DPR=1，而系统 DSF=2），
+ * 跨域 iframe（微信扫码 iframe）会按物理像素把内部视口放大成元素的 2 倍（300x320 → 600x640），
+ * 二维码只显示左侧一条。viewport: null 后 iframe 内视口与元素尺寸一致，扫码/页面都正常。
+ * 无头（查询）模式仍用固定视口，保证页面布局稳定。
+ */
+function buildLaunchOptions({ headless, executablePath, timeoutMs }) {
+  const options = {
+    args: LAUNCH_ARGS.slice(),
+    timeout: timeoutMs,
+    locale: 'zh-CN',
+    acceptDownloads: false,
+    headless,
+    viewport: headless ? { width: 1440, height: 960 } : null,
+  };
+  if (executablePath) options.executablePath = executablePath;
+  return options;
+}
+
 async function launchBrowser(options = {}) {
   const { headless = true, profile = profileDir, timeoutMs = 30000 } = options;
   const browser = resolveBrowser(options);
   fs.mkdirSync(profile, { recursive: true });
 
-  const args = [
-    '--disable-blink-features=AutomationControlled',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    '--disable-features=Translate',
-    '--window-size=1440,960',
-  ];
-  const base = {
-    args,
-    timeout: timeoutMs,
-    viewport: { width: 1440, height: 960 },
-    locale: 'zh-CN',
-    acceptDownloads: false,
-  };
-  if (browser.executablePath) base.executablePath = browser.executablePath;
+  const launchOptions = (mode) => buildLaunchOptions({
+    headless: mode,
+    executablePath: browser.executablePath,
+    timeoutMs,
+  });
 
   let lastErr = null;
 
   // 1) 持久化配置目录：按请求的模式启动；无头失败时回退有头再试
   for (const mode of headless ? [true, false] : [false]) {
     try {
-      const context = await getChromium().launchPersistentContext(profile, { ...base, headless: mode });
+      const context = await getChromium().launchPersistentContext(profile, launchOptions(mode));
       return { context, browser, headless: mode, profile };
     } catch (err) {
       // 缺少依赖（或自动安装失败）是确定结论，直接上抛，不要被后面的回退逻辑改写
@@ -152,7 +171,7 @@ async function launchBrowser(options = {}) {
     });
   }
   try {
-    const context = await getChromium().launchPersistentContext('', { ...base, headless: true });
+    const context = await getChromium().launchPersistentContext('', launchOptions(true));
     return { context, browser, headless: true, profile: '' };
   } catch (err) {
     if (err instanceof BrowserLaunchError) throw err;
@@ -177,6 +196,13 @@ async function launchBrowser(options = {}) {
  */
 async function openPage(context, url, options = {}) {
   const page = await context.newPage();
+  // 关掉启动时自带的空白标签页，避免窗口里多出一个 about:blank 标签
+  for (const other of context.pages()) {
+    if (other === page) continue;
+    let isBlank = false;
+    try { isBlank = other.url() === 'about:blank'; } catch (e) { /* ignore */ }
+    if (isBlank) other.close().catch(() => {});
+  }
   page.setDefaultTimeout(15000);
   const { timeoutMs = 45000, waitUntil = 'domcontentloaded' } = options;
   try {
@@ -187,4 +213,4 @@ async function openPage(context, url, options = {}) {
   return page;
 }
 
-module.exports = { launchBrowser, openPage, resolveBrowser };
+module.exports = { launchBrowser, openPage, resolveBrowser, buildLaunchOptions };

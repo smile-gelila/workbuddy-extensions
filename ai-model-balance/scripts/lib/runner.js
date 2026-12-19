@@ -85,49 +85,53 @@ async function loginProvider(context, entry, options = {}) {
   const mod = entry.module;
   const page = await openPage(context, mod.provider.loginUrl || mod.provider.url, { timeoutMs: 30000 });
   try {
-    await page.bringToFront();
-  } catch (e) { /* ignore */ }
-
-  const ctx = buildProbeContext(entry, { period: options.period || config.defaultPeriod });
-  const startedAt = Date.now();
-  let navigatedToApp = false;
-
-  for (;;) {
-    if (page.isClosed()) return { ok: false, reason: 'aborted' };
-    if (shouldAbort && shouldAbort()) return { ok: false, reason: 'aborted' };
-
-    let res;
     try {
-      res = await mod.probe(page, ctx);
-    } catch (e) {
-      res = { state: 'pending' };
-    }
+      await page.bringToFront();
+    } catch (e) { /* ignore */ }
 
-    if (res && res.state === 'ok') {
-      // 登录成功后再等页面把 Cookie / Storage 落盘
-      await new Promise((r) => setTimeout(r, 800));
-      return { ok: true, result: res.result, elapsedMs: Date.now() - startedAt };
-    }
-    if (res && res.state === 'error') {
-      // 已登录但业务接口异常（例如账号无权限）：直接反馈，避免用户一直等
-      return { ok: false, reason: 'error', message: res.message };
-    }
+    const ctx = buildProbeContext(entry, { period: options.period || config.defaultPeriod });
+    const startedAt = Date.now();
+    let navigatedToApp = false;
 
-    // 登录后站点可能落在控制台首页而不是用量页：只要已在平台域名内，就跳到用量页继续取数
-    if (!navigatedToApp && res && res.state === 'pending') {
+    for (;;) {
+      if (page.isClosed()) return { ok: false, reason: 'aborted' };
+      if (shouldAbort && shouldAbort()) return { ok: false, reason: 'aborted' };
+
+      let res;
       try {
-        const url = page.url();
-        const host = new URL(url).hostname;
-        const inPlatform = host === mod.provider.host || host.endsWith('.' + mod.provider.host);
-        if (inPlatform && !mod.isLoginUrl(url) && url.replace(/\/+$/, '') !== mod.provider.url.replace(/\/+$/, '')) {
-          navigatedToApp = true;
-          page.goto(mod.provider.url, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
-        }
-      } catch (e) { /* ignore */ }
-    }
+        res = await mod.probe(page, ctx);
+      } catch (e) {
+        res = { state: 'pending' };
+      }
 
-    if (Date.now() - startedAt >= timeoutMs) return { ok: false, reason: 'timeout' };
-    await new Promise((r) => setTimeout(r, intervalMs));
+      if (res && res.state === 'ok') {
+        // 登录成功后再等页面把 Cookie / Storage 落盘
+        await new Promise((r) => setTimeout(r, 800));
+        return { ok: true, result: res.result, elapsedMs: Date.now() - startedAt };
+      }
+      if (res && res.state === 'error') {
+        // 已登录但业务接口异常（例如账号无权限）：直接反馈，避免用户一直等
+        return { ok: false, reason: 'error', message: res.message };
+      }
+
+      // 登录后站点可能落在控制台首页而不是用量页：只要已在平台域名内，就跳到用量页继续取数
+      if (!navigatedToApp && res && res.state === 'pending') {
+        try {
+          const url = page.url();
+          const host = new URL(url).hostname;
+          const inPlatform = host === mod.provider.host || host.endsWith('.' + mod.provider.host);
+          if (inPlatform && !mod.isLoginUrl(url) && url.replace(/\/+$/, '') !== mod.provider.url.replace(/\/+$/, '')) {
+            navigatedToApp = true;
+            page.goto(mod.provider.url, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+          }
+        } catch (e) { /* ignore */ }
+      }
+
+      if (Date.now() - startedAt >= timeoutMs) return { ok: false, reason: 'timeout' };
+      await new Promise((r) => setTimeout(r, intervalMs));
+    }
+  } finally {
+    await page.close().catch(() => {});
   }
 }
 

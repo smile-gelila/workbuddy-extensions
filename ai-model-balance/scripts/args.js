@@ -22,7 +22,7 @@ const HELP = `ai-model-balance ${config.version} — 命令行查询 AI 平台�
 
 命令:
   balance [平台...]       查询余额与用量（默认命令，可省略）
-  login <平台>            打开浏览器登录并保存登录态
+  login <平台|all>...     打开浏览器窗口登录并保存登录态（多个平台同一窗口依次登录）
   logout <平台|all>       清除已保存的登录态
   status                  查看各平台登录状态与数据目录
   help                    显示本帮助
@@ -50,6 +50,7 @@ const HELP = `ai-model-balance ${config.version} — 命令行查询 AI 平台�
   node scripts/ai-model-balance.js deepseek --period 7d 查询 DeepSeek 近 7 天用量
   node scripts/ai-model-balance.js wb mm --json         以 JSON 输出 WorkBuddy 与 MiniMax
   node scripts/ai-model-balance.js login minimax        登录 MiniMax（首次使用前执行）
+  node scripts/ai-model-balance.js login all            一个窗口里依次登录全部平台
 
 登录态保存在 ${config.profileDir}
 `;
@@ -132,8 +133,8 @@ function parseArgs(argv) {
     if (!opts.providers.includes(id)) opts.providers.push(id);
   }
 
-  if (opts.command === 'login' && opts.providers.length !== 1) {
-    throw new CliUsageError('login 命令需要且只能指定一个平台，例如：ai-model-balance login deepseek');
+  if (opts.command === 'login' && opts.providers.length === 0) {
+    opts.providers = ALL_IDS.slice();
   }
   if (opts.command === 'logout' && opts.providers.length === 0) {
     opts.providers = ALL_IDS.slice();

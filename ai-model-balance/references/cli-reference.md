@@ -28,7 +28,7 @@ ai-model-balance [命令] [平台...] [选项]
 
 命令
   balance [平台...]       查询余额与用量（默认命令，可省略）
-  login <平台>            打开浏览器窗口登录并保存登录态
+  login <平台|all>...     打开浏览器窗口登录并保存登录态（多个平台共用一个窗口依次登录）
   logout <平台|all>       清除已保存的登录态
   status                  实时检测各平台登录状态
   help                    显示帮助
@@ -42,7 +42,7 @@ ai-model-balance [命令] [平台...] [选项]
 
 - 不指定平台时按 WorkBuddy → DeepSeek → MiniMax 的顺序查询全部平台。
 - 某个平台失败或未登录不会中断其他平台：逐项给出成功结果或失败原因；有失败时退出码为 `2`（部分成功）或 `1`（全部失败）。
-- `login` 只能指定一个平台；`logout` 不指定平台时清除全部平台的登录态。
+- `login` 支持多个平台（`login wb ds mm`）或 `all`（也等于不写平台）：只启动一个浏览器实例/窗口，按顺序每个平台开一个标签页等待登录，成功后关掉该标签页再切到下一个；某个平台超时或失败会继续下一个，窗口被关闭则中止剩余平台。`logout` 不指定平台时清除全部平台的登录态。
 - 平台别名大小写不敏感：`wb` / `workbuddy` / `codebuddy`、`ds` / `deepseek`、`mm` / `minimax`。
 
 ## 选项
@@ -176,7 +176,9 @@ MiniMax  可用额度  更新于 2026-12-19 19:30:00
 
 ## 登录态管理
 
-- `login <平台>`：以有头模式打开平台登录页（WorkBuddy 登录页 / DeepSeek 登录页 / MiniMax 控制台），轮询到该平台用量接口可用为止；登录成功后自动打印一次查询结果。窗口关闭或超过 `--login-timeout` 即中止。
+- `login <平台|all>...`：以有头模式打开平台登录页（WorkBuddy 登录页 / DeepSeek 登录页 / MiniMax 控制台），轮询到该平台用量接口可用为止；登录成功后自动打印一次查询结果。多个平台共用同一个浏览器窗口，依次登录。窗口关闭或超过 `--login-timeout`（按平台计时）即中止该平台。
+- 登录窗口以独立 Edge/Chrome 实例打开：登录态保存在独立的浏览器配置目录，与用户日常浏览器隔离（不读写日常配置，Chromium 同一配置目录也只能由一个进程使用，无法接管已运行的日常浏览器）；多平台请用一条 `login all` 只开一个窗口，而不是逐个平台分别启动。
+- 有头窗口不模拟视口（使用真实窗口尺寸与系统 DPI），避免 Windows 高缩放下微信扫码等跨域 iframe 被按物理像素放大而裁切。
 - 登录态保存在 `AI_MODEL_BALANCE_HOME/browser-profile` 这个浏览器配置目录（Cookie 与 localStorage），不上传、不写技能目录。
 - `status`：逐个平台打开用量页实时探测，输出 `未登录` / `已登录（<平台> 数据正常）` 或失败原因。
 - `logout <平台|all>`：删除该平台域名下的 Cookie，并打开页面清理 localStorage / sessionStorage。
@@ -188,6 +190,9 @@ MiniMax  可用额度  更新于 2026-12-19 19:30:00
 | --- | --- |
 | 提示「未登录或登录状态已过期」 | 执行 `login <平台>` 重新登录 |
 | `login` 窗口里已登录但终端没反应 | 确认登录后页面已进入平台（WorkBuddy 个人中心 / DeepSeek 用量页 / MiniMax 控制台）；`login` 以用量接口可用为准 |
+| 登录页二维码显示不全 / 只显示一条 | 旧版有头窗口在高 DPI 缩放下强制 1x 视口模拟所致；现已改为有头模式使用真实视口（`viewport: null`），重新运行 `login` 即可 |
+| 网页里已确认登录，`login` 却一直停在 DeepSeek 等待 | DeepSeek 接口要求 `Authorization: Bearer <token>`，令牌在 `localStorage.userToken`（JSON 包装取 `.value`）；旧版探针未带请求头返回 40002/40003 被判未登录，现已修复。更新后重新 `login` 或直接 `status` 验证 |
+| 每次 `login` 都新开一个 Edge 实例，能否复用日常 Edge | 登录态存放在独立配置目录，Chromium 同一配置目录只能单进程使用，自动化无法接管已在运行的日常 Edge；多平台用 `login all` 共用一个窗口 |
 | 并发查询时读不到刚登录的登录态 | 配置目录被另一个查询进程占用时，后启动的进程退回临时目录做只读查询（不带登录态）；等前一个查询或登录窗口结束 |
 | 提示「未找到可用的 Chrome / Edge / Chromium 浏览器」 | 安装 Edge 或 Chrome；或用 `--browser` / `AI_MODEL_BALANCE_BROWSER` 指定路径；或 `npx playwright install chromium` |
 | 提示「缺少依赖 playwright-core，且自动安装失败」 | 手动安装：`npm install --prefix "<数据目录>/deps" playwright-core`；或设置 `AI_MODEL_BALANCE_DEPS` 指向已有 `node_modules/playwright-core` 的目录 |

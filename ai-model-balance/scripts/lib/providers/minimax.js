@@ -17,10 +17,12 @@ const { num, round } = require('../util');
  * 口径（对照前端源码）：
  *   积分余额 = token_plan_credit.balance_breakdown.total_balance（缺省 remaining_credits）
  *   buckets: source 0 其他积分 / 1 订阅积分 / 2 充值积分 / 3 赠送积分 / 4 团队共享池
- *   5h 限额、周限额：后端给"剩余百分比" current_interval_remaining_percent / current_weekly_remaining_percent，
- *   页面"总额度 100% · 已用 X%"中的已用 = 100 - 剩余百分比
+ *   5h 限额、周限额：页面 queryPercent 直接读"已用百分比" current_interval_used_percent / current_weekly_used_percent，
+ *   总额度读 current_interval_total_percent / current_weekly_total_percent（缺失或 <=0 按 100）；
+ *   页面"总额度 X% · 已用 Y%"即这两个值。旧接口只有 *_remaining_percent 时按 100 - 剩余 兼容
  *   视频赠送：current_interval_total_count / current_interval_usage_count（仅视频模型存在且总量 > 0 时展示）
- *   usage_overview：language_model_token、cache_hit_percent、image_count、speech_char_count、video_count
+ *   usage_overview：period 参数为 day / 7d / 30d（today 会 invalid params 2013）；
+ *   language_model_token、cache_hit_percent、image_count、speech_char_count、video_count
  */
 const logoutOrigins = ['https://platform.minimax.cn/console/usage', 'https://www.minimax.cn/'];
 
@@ -66,10 +68,6 @@ function errMsg(resp) {
   return `HTTP ${resp.status}`;
 }
 
-function clamp(v, lo, hi) {
-  return Math.max(lo, Math.min(hi, v));
-}
-
 /** 时间戳归一化为毫秒（接口返回秒或毫秒都兼容） */
 function toMs(v) {
   if (v === null || v === undefined || v === '') return 0;
@@ -78,11 +76,23 @@ function toMs(v) {
   return n > 1e12 ? n : n * 1000;
 }
 
-/** 解析 remain 字段：数字或 "xx%" 字符串 */
-function pct(v, fallback) {
-  if (v === null || v === undefined || v === '') return fallback;
+/** 解析百分比字段（数字或 "xx%" 字符串），无法解析返回 null */
+function rawPct(v) {
+  if (v === null || v === undefined || v === '') return null;
   const n = typeof v === 'number' ? v : Number(String(v).replace(/%/g, '').trim());
-  return Number.isFinite(n) ? clamp(n, 0, 100) : fallback;
+  return Number.isFinite(n) ? n : null;
+}
+
+/** 已用百分比：对照页面源码，缺失/非法按 0 处理 */
+function usedPct(v) {
+  const n = rawPct(v);
+  return n === null ? 0 : Math.max(0, n);
+}
+
+/** 总额度百分比：对照页面源码，缺失或 <= 0 按 100 处理 */
+function totalPct(v) {
+  const n = rawPct(v);
+  return n !== null && n > 0 ? n : 100;
 }
 
 /** 解析配额（remains_percent 响应） */
@@ -96,17 +106,27 @@ function parseQuotas(json) {
     || list[0];
   const quotas = [];
   if (main) {
-    const keep5h = pct(main.current_interval_remaining_percent, pct(main.current_interval_total_percent, 100));
-    const keepWeek = pct(main.current_weekly_remaining_percent, pct(main.current_weekly_total_percent, 100));
+    // 页面 queryPercent：已用直接读 *_used_percent，总额度读 *_total_percent；
+    // 旧版接口只给 *_remaining_percent 时按 100 - 剩余 兼容
+    const usedOf = (usedKey, remainKey) => {
+      const usedRaw = rawPct(main[usedKey]);
+      if (usedRaw !== null) return Math.max(0, usedRaw);
+      const remain = rawPct(main[remainKey]);
+      if (remain !== null) return Math.max(0, 100 - remain);
+      return 0;
+    };
+    const whole = (v) => Math.round(v);
     quotas.push({
       key: 'fiveHour', label: '5h 限额',
-      total: 100, used: Math.round(100 - keep5h),
+      total: whole(totalPct(main.current_interval_total_percent)),
+      used: whole(usedOf('current_interval_used_percent', 'current_interval_remaining_percent')),
       unlimited: Number(main.current_interval_status) === 3,
       resetAt: toMs(main.end_time),
     });
     quotas.push({
       key: 'weekly', label: '周限额',
-      total: 100, used: Math.round(100 - keepWeek),
+      total: whole(totalPct(main.current_weekly_total_percent)),
+      used: whole(usedOf('current_weekly_used_percent', 'current_weekly_remaining_percent')),
       unlimited: Number(main.current_weekly_status) === 3,
       resetAt: toMs(main.weekly_end_time),
     });
@@ -270,8 +290,10 @@ const FETCH_SCRIPT = async ({ period, groupId }) => {
   out.remains = remains;
   out.credit = credit;
   if (unauth(remains) || unauth(credit)) return out;
+  // 页面「当日 / 近 7 天 / 近 30 天」对应接口参数 day / 7d / 30d（today 不是合法值，会返回 invalid params 2013）
+  const apiPeriod = period === '7d' || period === '30d' ? period : 'day';
   const [overview, subscription] = await Promise.all([
-    get('/backend/account/token_plan/usage_overview', { period }, gh),
+    get('/backend/account/token_plan/usage_overview', { period: apiPeriod }, gh),
     get('/v1/api/openplatform/charge/combo/cycle_audio_resource_package', { biz_line: 2, cycle_type: 1, resource_package_type: 7 }, gh),
   ]);
   out.overview = overview;
