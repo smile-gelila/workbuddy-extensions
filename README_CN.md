@@ -2,7 +2,7 @@
 
 **简体中文** | [English](README.md)
 
-**WorkBuddy 自研扩展集合**：2 个工具 · 9 个技能 · 0 个连接器。
+**WorkBuddy 自研扩展集合**：1 个工具 · 10 个技能 · 0 个连接器。
 
 技能源码集中在一个 Git 仓库里：Windows 上用 NTFS 目录联接（Junction）接入本地 skills 目录，其它平台自动改用目录符号链接；再配合提交规范与机器校验，让「改技能」和「用技能」共用同一份文件——仓库是唯一真相源，本地 skills 目录只是它的入口。
 
@@ -21,7 +21,7 @@
 - **同步模型配置**：Windows + PowerShell + 计划任务（注册 S4U 任务需管理员权限）
 - **同步终端代理**：Windows + PowerShell 5.1+；Git Bash / MSYS2 / PowerShell 7 / VS Code / Git 按需存在，缺哪个自动跳过；GitHub SSH 代理需要 Git for Windows 自带的 `connect.exe`
 - **报告与数据脚本**：Python 3；第三方依赖见各 `SKILL.md`，目前只有 `reset-yinxiangbiji-updatedtime` 需要（`evernote3`、`thrift`）
-- **AI 平台余额查询（ai-model-usage）**：Node.js 18+；需要本机已安装 Microsoft Edge 或 Google Chrome（工具驱动浏览器复用网页登录态）；唯一依赖 `playwright-core`，各平台口径与登录方式见 [ai-model-usage/README.md](ai-model-usage/README.md)
+- **AI 模型余额（ai-model-usage）**：Node.js 18+；需要本机已安装 Microsoft Edge 或 Google Chrome（驱动浏览器复用网页登录态）；唯一依赖 `playwright-core`（首次运行自动装到 `~/.ai-model-usage/deps`，离线安装命令见 `SKILL.md`）；`login` 需要桌面环境弹出登录窗口
 
 ## 路径约定
 
@@ -65,7 +65,6 @@
 ### 工具
 
 - **Git 提交规范校验** — Conventional Commits 提交信息校验钩子：POSIX sh 实现、零依赖，可全局或单仓库接入，支持透传仓库原有钩子与 CI 历史校验。（平台：跨平台；文档：[git-commitlint](git-commitlint/README.md)）
-- **AI 平台余额查询（ai-model-usage）** — 命令行实时查询 WorkBuddy 积分（可用积分与套餐基础/赠送/购买/平台奖励拆分）、DeepSeek 充值余额与用量（今日 / 近 7 天 / 近 30 天）、MiniMax 订阅配额与积分余额；用 `playwright-core` 驱动本机 Edge/Chrome 复用各平台网页登录态，调用页面同款接口取数，输出口径与网页一致；支持 `--json`、单平台超时与登录态管理（`login` / `logout` / `status`）。（平台：跨平台，需 Chrome 或 Edge；文档：[ai-model-usage](ai-model-usage/README.md)）
 
 ### 技能
 
@@ -78,6 +77,10 @@
 **数据修正**
 
 - **重置印象笔记更新时间** — 扫描 `updated ≠ created` 的笔记并批量对齐到创建时间，逐条落回滚日志；服务端未保留指定值即中止。（平台：跨平台；文档：[reset-yinxiangbiji-updatedtime](reset-yinxiangbiji-updatedtime/SKILL.md)）
+
+**余额与用量**
+
+- **AI 模型余额** — 一条命令查清 WorkBuddy、DeepSeek、MiniMax 的余额与用量，数字与网页控制台一致：WorkBuddy 可用积分 / 总积分及套餐基础 / 赠送 / 购买 / 平台奖励拆分，DeepSeek 充值余额、赠送余额、累计消费金额与周期消费金额 / API 请求次数 / Tokens，MiniMax 订阅配额（5h 限额、周限额的总额度与已用百分比及重置倒计时、视频赠送）、积分余额与构成、当日语言模型 Token 与缓存命中率；用 `playwright-core` 驱动本机 Edge/Chrome 复用网页登录态、在页面上下文调用网页同款接口；支持 `--period`（today / 7d / 30d）、`--json`、`status` / `login` / `logout` 登录态管理。（平台：跨平台，需 Chrome 或 Edge 与桌面环境；文档：[ai-model-usage](ai-model-usage/SKILL.md)）
 
 **报告与写作**
 
@@ -96,7 +99,7 @@
 ## 使用约定
 
 - **仓库只保留源码**：模板、脚本、参考资料和 `assets/` 里的范本进仓库；每次生成的报告成品、截图、临时导出物属于交付物。产物目录在技能级 `.gitignore` 里忽略（如 `reset-yinxiangbiji-updatedtime/out/`），不要提交。
-- **密钥不入库**：`sync-model-config` 会把含 `apiKey` 的 `wordbuddy-models.json` 放进云同步目录，`~\.workbuddy\sync\backup\` 下的本地备份同样是明文；请确认云盘账户与共享设置可信，并确保这些文件不被提交。
+- **密钥不入库**：`sync-model-config` 会把含 `apiKey` 的 `wordbuddy-models.json` 放进云同步目录，`~\.workbuddy\sync\backup\` 下的本地备份同样是明文；请确认云盘账户与共享设置可信，并确保这些文件不被提交。`ai-model-usage` 查询时复用的平台登录态只保存在本机 `~/.ai-model-usage/browser-profile`，不写入技能目录，也不要把 Cookie / localStorage 内容贴进仓库或对话。
 - **优先机器校验**：报告类交付物以**单文件自包含 HTML** 为主，交付前先跑技能自带的校验脚本；提交规范钩子只校验提交信息，不能代替内容校验。
 - **归档走同名覆盖**：报告需要归档时按同名覆盖同步到资料库，避免同一份报告在库里堆出多个版本。
 - **终端代理不写死地址**：`sync-terminal-proxy` 用 `# >>> sync-terminal-proxy: <tag> >>>` 受管块维护启动文件、PowerShell 7 profile、`~/.gitconfig` 与 `~/.ssh/config`，改动前把原文件备份到 `%USERPROFILE%\.sync-terminal-proxy\backup\`；Shell / PowerShell 每次启动读取注册表，Git 与 GitHub 受管块在同步时按当前系统代理写入（切换代理后重跑同步）；VS Code 只清理 `terminal.integrated.env.windows` 里的代理键，不修改用户显式设置的 `http.proxy`（仅告警）；`~/.gitconfig` 手动 `http.proxy` 与 `~/.ssh/config` 中作用于 `github.com` 的 `ProxyCommand`/`ProxyJump` 同样保留并只告警。
@@ -156,7 +159,7 @@
 ├── README.md                           # 英文说明
 ├── README_CN.md                        # 中文说明
 ├── SECURITY.md                         # 安全策略
-├── ai-model-usage/                     # AI 平台余额查询
+├── ai-model-usage/                     # AI 模型余额
 ├── business-finance-brief/             # 商业财经简报
 ├── git-commitlint/                     # 提交规范校验
 ├── junction-skill-repository/          # 联接技能仓库

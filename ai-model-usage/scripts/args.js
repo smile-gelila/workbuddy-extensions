@@ -4,8 +4,8 @@
  * 命令行参数解析（不依赖 playwright-core，便于单独测试）。
  * 平台别名与注册表在本文件维护一份轻量映射，runner.js 使用同一份别名表。
  */
-const config = require('../src/config');
-const { CliUsageError } = require('../src/errors');
+const config = require('./lib/config');
+const { CliUsageError } = require('./lib/errors');
 
 const ALL_IDS = ['workbuddy', 'deepseek', 'minimax'];
 const ALIASES = {
@@ -16,8 +16,9 @@ const ALIASES = {
 
 const HELP = `ai-model-usage ${config.version} — 命令行查询 AI 平台余额与用量
 
-用法:
-  ai-model-usage [命令] [平台...] [选项]
+用法（在技能目录内）:
+  node scripts/ai-model-usage.js [命令] [平台...] [选项]
+  （若已执行过 npm link，也可直接用 ai-model-usage [命令] [平台...]）
 
 命令:
   balance [平台...]       查询余额与用量（默认命令，可省略）
@@ -39,15 +40,16 @@ const HELP = `ai-model-usage ${config.version} — 命令行查询 AI 平台余�
       --json              以 JSON 输出（便于脚本处理）
       --no-color          关闭彩色输出
   -t, --timeout <秒>      单个平台等待超时，默认 ${config.defaultTimeoutMs / 1000} 秒
+      --login-timeout <秒> login 等待登录的时长，默认 300 秒
       --browser <路径>    指定 Chrome/Edge/Chromium 可执行文件
   -h, --help              显示帮助
   -v, --version           显示版本号
 
 示例:
-  ai-model-usage                      查询全部平台
-  ai-model-usage deepseek --period 7d 查询 DeepSeek 近 7 天用量
-  ai-model-usage wb mm --json         以 JSON 输出 WorkBuddy 与 MiniMax
-  ai-model-usage login minimax        登录 MiniMax（首次使用前执行）
+  node scripts/ai-model-usage.js                      查询全部平台
+  node scripts/ai-model-usage.js deepseek --period 7d 查询 DeepSeek 近 7 天用量
+  node scripts/ai-model-usage.js wb mm --json         以 JSON 输出 WorkBuddy 与 MiniMax
+  node scripts/ai-model-usage.js login minimax        登录 MiniMax（首次使用前执行）
 
 登录态保存在 ${config.profileDir}
 `;
@@ -55,7 +57,7 @@ const HELP = `ai-model-usage ${config.version} — 命令行查询 AI 平台余�
 function parseArgs(argv) {
   const opts = {
     command: 'balance', providers: [], period: null, json: false, color: null,
-    timeoutSec: config.defaultTimeoutMs / 1000, browser: null, help: false, version: false,
+    timeoutSec: config.defaultTimeoutMs / 1000, loginTimeoutSec: 300, browser: null, help: false, version: false,
   };
   const args = argv.slice();
   const positionals = [];
@@ -87,6 +89,19 @@ function parseArgs(argv) {
       const n = Number(a.slice(10));
       if (!Number.isFinite(n) || n <= 0) throw new CliUsageError('--timeout 需要正数（秒）');
       opts.timeoutSec = n;
+      continue;
+    }
+    if (a === '--login-timeout') {
+      const v = takeValue(i, a); i++;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n <= 0) throw new CliUsageError(`--login-timeout 需要正数（秒），收到：${v}`);
+      opts.loginTimeoutSec = n;
+      continue;
+    }
+    if (a.startsWith('--login-timeout=')) {
+      const n = Number(a.slice(16));
+      if (!Number.isFinite(n) || n <= 0) throw new CliUsageError('--login-timeout 需要正数（秒）');
+      opts.loginTimeoutSec = n;
       continue;
     }
     if (a === '--browser') { opts.browser = takeValue(i, a); i++; continue; }

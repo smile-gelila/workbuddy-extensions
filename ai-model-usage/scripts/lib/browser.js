@@ -1,9 +1,30 @@
 'use strict';
 
 const fs = require('fs');
-const { chromium } = require('playwright-core');
 const { profileDir } = require('./config');
 const { BrowserLaunchError } = require('./errors');
+const deps = require('./deps');
+
+/** 延迟加载 playwright-core：缺失时自动安装到数据目录的 deps 下 */
+let chromiumInstance = null;
+function getChromium() {
+  if (chromiumInstance) return chromiumInstance;
+  const r = deps.loadPlaywright();
+  if (!r.mod) {
+    if (r.error === 'install-failed') {
+      throw new BrowserLaunchError(`缺少依赖 ${deps.PKG_NAME}，且自动安装失败`, {
+        kind: 'deps',
+        hint: `请手动安装：npm install --prefix "${deps.depsRoot()}" ${deps.PKG_NAME}（或设置环境变量 AI_MODEL_USAGE_DEPS 指向已有的依赖目录）`,
+      });
+    }
+    throw new BrowserLaunchError(`缺少依赖 ${deps.PKG_NAME}`, {
+      kind: 'deps',
+      hint: `请执行：npm install --prefix "${deps.depsRoot()}" ${deps.PKG_NAME}`,
+    });
+  }
+  chromiumInstance = r.mod.chromium;
+  return chromiumInstance;
+}
 
 /** Windows 上优先 Edge（系统自带），其次 Chrome */
 function windowsCandidates() {
@@ -106,7 +127,7 @@ async function launchBrowser(options = {}) {
   // 1) 持久化配置目录：按请求的模式启动；无头失败时回退有头再试
   for (const mode of headless ? [true, false] : [false]) {
     try {
-      const context = await chromium.launchPersistentContext(profile, { ...base, headless: mode });
+      const context = await getChromium().launchPersistentContext(profile, { ...base, headless: mode });
       return { context, browser, headless: mode, profile };
     } catch (err) {
       lastErr = err;
@@ -129,7 +150,7 @@ async function launchBrowser(options = {}) {
     });
   }
   try {
-    const context = await chromium.launchPersistentContext('', { ...base, headless: true });
+    const context = await getChromium().launchPersistentContext('', { ...base, headless: true });
     return { context, browser, headless: true, profile: '' };
   } catch (err) {
     lastErr = err;

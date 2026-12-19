@@ -3,11 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const workbuddy = require('../src/providers/workbuddy');
-const deepseek = require('../src/providers/deepseek');
-const minimax = require('../src/providers/minimax');
-const { renderResult } = require('../src/display');
-const util = require('../src/util');
+const workbuddy = require('../scripts/lib/providers/workbuddy');
+const deepseek = require('../scripts/lib/providers/deepseek');
+const minimax = require('../scripts/lib/providers/minimax');
+const { renderResult } = require('../scripts/lib/display');
+const util = require('../scripts/lib/util');
 
 test('WorkBuddy: 对照截图数据（可用积分 8,989.9 / 11,681，四项拆分）', () => {
   const summary = {

@@ -1,14 +1,28 @@
 #!/usr/bin/env node
 'use strict';
 
-const config = require('../src/config');
-const { CliUsageError, LoginRequiredError, BrowserLaunchError } = require('../src/errors');
-const { renderResult } = require('../src/display');
-const { formatDate } = require('../src/util');
+const config = require('./lib/config');
+const { CliUsageError, LoginRequiredError, BrowserLaunchError } = require('./lib/errors');
+const { renderResult } = require('./lib/display');
+const { formatDate } = require('./lib/util');
 const { parseArgs, HELP } = require('./args');
-const runner = require('../src/runner');
+const runner = require('./lib/runner');
 
 const VERSION = config.version;
+
+/** 提示里展示的命令前缀：直接 node 运行时给出相对路径，npm link 后给出全局命令名 */
+function cliPrefix() {
+  try {
+    const path = require('path');
+    const entry = require.main && require.main.filename ? require.main.filename : '';
+    const self = require.resolve('./ai-model-usage.js');
+    if (entry && path.resolve(entry) === path.resolve(self)) {
+      const rel = path.relative(process.cwd(), self);
+      if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return `node ${rel.split(path.sep).join('/')}`;
+    }
+  } catch (e) { /* ignore */ }
+  return 'ai-model-usage';
+}
 
 function useColor(opts) {
   if (opts.color !== null) return opts.color;
@@ -63,7 +77,7 @@ async function cmdBalance(opts) {
         code: err.code || 'ERROR',
         message: err.message,
         hint: err.hint || '',
-        ...(err instanceof LoginRequiredError ? { loginCommand: `ai-model-usage login ${entry.id}` } : {}),
+        ...(err instanceof LoginRequiredError ? { loginCommand: `${cliPrefix()} login ${entry.id}` } : {}),
       })),
     };
     process.stdout.write(JSON.stringify(out, null, 2) + '\n');
@@ -75,10 +89,10 @@ function formatError(entry, err) {
   const lines = [];
   lines.push(`✗ ${entry.label} 查询失败：${err.message}`);
   if (err instanceof LoginRequiredError) {
-    lines.push(`  → 请先登录：ai-model-usage login ${entry.id}`);
+    lines.push(`  → 请先登录：${cliPrefix()} login ${entry.id}`);
     if (entry.module.provider.loginHint) lines.push(`  → ${entry.module.provider.loginHint}`);
   } else if (err.code === 'LOGIN_REQUIRED') {
-    lines.push(`  → 请先登录：ai-model-usage login ${entry.id}`);
+    lines.push(`  → 请先登录：${cliPrefix()} login ${entry.id}`);
   } else if (err.hint) {
     lines.push(`  → ${err.hint}`);
   }
@@ -128,7 +142,7 @@ async function cmdLogin(opts) {
     process.stdout.write(`✗ ${entry.label} 登录后查询失败：${outcome.message}\n`);
     return 1;
   }
-  process.stdout.write(`等待登录超时，${entry.label} 登录态未保存。请重试：ai-model-usage login ${entry.id}\n`);
+  process.stdout.write(`等待登录超时，${entry.label} 登录态未保存。请重试：${cliPrefix()} login ${entry.id}\n`);
   return 1;
 }
 
@@ -197,7 +211,7 @@ async function main(argv) {
     opts = parseArgs(argv);
   } catch (err) {
     if (err instanceof CliUsageError) {
-      process.stderr.write(`错误：${err.message}\n\n运行 ai-model-usage --help 查看用法。\n`);
+      process.stderr.write(`错误：${err.message}\n\n运行 ${cliPrefix()} --help 查看用法。\n`);
       return 64;
     }
     throw err;

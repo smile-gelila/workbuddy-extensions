@@ -4,15 +4,14 @@
   "description": "命令行查询 AI 平台余额与用量：WorkBuddy / DeepSeek / MiniMax",
   "license": "MIT",
   "bin": {
-    "ai-model-usage": "bin/ai-model-usage.js"
+    "ai-model-usage": "scripts/ai-model-usage.js"
   },
   "files": [
-    "bin",
-    "src"
+    "scripts"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "start": "node bin/ai-model-usage.js"
+    "test": "node --test tests/*.test.js",
+    "start": "node scripts/ai-model-usage.js"
   },
   "engines": {
     "node": ">=18"

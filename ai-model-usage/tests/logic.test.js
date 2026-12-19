@@ -2,9 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseArgs } = require('../bin/args');
-const { pollProbe } = require('../src/probe');
-const { CliUsageError } = require('../src/errors');
+const { parseArgs } = require('../scripts/args');
+const { pollProbe } = require('../scripts/lib/probe');
+const { CliUsageError } = require('../scripts/lib/errors');
 
 test('parseArgs: 默认查询所有平台', () => {
   const o = parseArgs([]);
