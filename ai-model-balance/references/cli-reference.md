@@ -43,6 +43,7 @@ ai-model-balance [命令] [平台...] [选项]
 - 不指定平台时按 WorkBuddy → DeepSeek → MiniMax 的顺序查询全部平台。
 - 某个平台失败或未登录不会中断其他平台：逐项给出成功结果或失败原因；有失败时退出码为 `2`（部分成功）或 `1`（全部失败）。
 - `login` 支持多个平台（`login wb ds mm`）或 `all`（也等于不写平台）：只启动一个浏览器实例/窗口，按顺序每个平台开一个标签页等待登录，成功后关掉该标签页再切到下一个；某个平台超时或失败会继续下一个，窗口被关闭则中止剩余平台。`logout` 不指定平台时清除全部平台的登录态。
+- 浏览器窗口里始终保留一个空白保活标签页（`openPage` 不会关掉它，用户自己打开的网页标签也不会被清理）：Chromium 在关闭最后一个标签页时会退出整个浏览器进程，若没有保活标签，查完第一个平台关掉标签后浏览器就会退出，后续平台的查询 / 登录会以 “Target page, context or browser has been closed” 中断。
 - 平台别名大小写不敏感：`wb` / `workbuddy` / `codebuddy`、`ds` / `deepseek`、`mm` / `minimax`。
 
 ## 选项
@@ -193,6 +194,7 @@ MiniMax  可用额度  更新于 2026-12-19 19:30:00
 | 登录页二维码显示不全 / 只显示一条 | 旧版有头窗口在高 DPI 缩放下强制 1x 视口模拟所致；现已改为有头模式使用真实视口（`viewport: null`），重新运行 `login` 即可 |
 | 网页里已确认登录，`login` 却一直停在 DeepSeek 等待 | DeepSeek 接口要求 `Authorization: Bearer <token>`，令牌在 `localStorage.userToken`（JSON 包装取 `.value`）；旧版探针未带请求头返回 40002/40003 被判未登录，现已修复。更新后重新 `login` 或直接 `status` 验证 |
 | 每次 `login` 都新开一个 Edge 实例，能否复用日常 Edge | 登录态存放在独立配置目录，Chromium 同一配置目录只能单进程使用，自动化无法接管已在运行的日常 Edge；多平台用 `login all` 共用一个窗口 |
+| 多平台查询 / 登录时，前一个平台处理完就报「浏览器进程已退出」或后续平台全部失败 | 旧版关掉平台标签后窗口里没有标签页，浏览器进程随之退出。现已改为启动时认领 / 新建一个空白保活标签并全程保留（`openPage` 清理空白标签时跳过它）；更新后重试即可，无需再手工开空标签 |
 | 并发查询时读不到刚登录的登录态 | 配置目录被另一个查询进程占用时，后启动的进程退回临时目录做只读查询（不带登录态）；等前一个查询或登录窗口结束 |
 | 提示「未找到可用的 Chrome / Edge / Chromium 浏览器」 | 安装 Edge 或 Chrome；或用 `--browser` / `AI_MODEL_BALANCE_BROWSER` 指定路径；或 `npx playwright install chromium` |
 | 提示「缺少依赖 playwright-core，且自动安装失败」 | 手动安装：`npm install --prefix "<数据目录>/deps" playwright-core`；或设置 `AI_MODEL_BALANCE_DEPS` 指向已有 `node_modules/playwright-core` 的目录 |
@@ -222,7 +224,7 @@ ai-model-balance/
 │   └── lib/
 │       ├── config.js           # 数据目录、默认值
 │       ├── deps.js             # playwright-core 定位与自动安装
-│       ├── browser.js          # 查找并启动 Edge/Chrome，持久化配置目录
+│       ├── browser.js          # 查找并启动 Edge/Chrome，持久化配置目录，保活标签页
 │       ├── probe.js            # 页面状态轮询（登录页 / 加载中 / 已登录）
 │       ├── runner.js           # 平台注册表、查询 / 登录 / 登出流程
 │       ├── display.js          # 终端输出渲染

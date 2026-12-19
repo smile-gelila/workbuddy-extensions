@@ -74,7 +74,7 @@ agent_created: true
 node scripts/ai-model-balance.js login workbuddy
 node scripts/ai-model-balance.js login deepseek
 node scripts/ai-model-balance.js login minimax
-# 也可以只开一个窗口、依次登录多个平台（或全部）：登录完一个自动关掉该标签页，再切到下一个平台
+# 也可以只开一个窗口、依次登录多个平台（或全部）：登录完一个自动关掉该标签页，再切到下一个平台（窗口里始终保留一个空白保活标签）
 node scripts/ai-model-balance.js login all
 node scripts/ai-model-balance.js login wb mm
 
@@ -100,7 +100,7 @@ node scripts/ai-model-balance.js [平台...] [--period today|7d|30d] [--json] [-
 ```
 
 - 第 1 步的结果直接决定参数；不要为了「保险」反复重跑同一命令。
-- 首次在该机器运行会在后台自动准备 `playwright-core`，可能多花十几秒；之后每次查询约 5—15 秒（一次启动浏览器、三个平台各开一个标签页、用完即关）。
+- 首次在该机器运行会在后台自动准备 `playwright-core`，可能多花十几秒；之后每次查询约 5—15 秒（一次启动浏览器、三个平台各开一个标签页、用完即关；窗口里始终留一个空白保活标签，避免关掉最后一个标签页导致浏览器进程退出、中断后续平台查询 / 登录）。
 - 输出示例（文本）：
 
 ```

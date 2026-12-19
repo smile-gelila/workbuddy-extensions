@@ -147,6 +147,7 @@ async function launchBrowser(options = {}) {
   for (const mode of headless ? [true, false] : [false]) {
     try {
       const context = await getChromium().launchPersistentContext(profile, launchOptions(mode));
+      await ensureKeeper(context);
       return { context, browser, headless: mode, profile };
     } catch (err) {
       // 缺少依赖（或自动安装失败）是确定结论，直接上抛，不要被后面的回退逻辑改写
@@ -172,6 +173,7 @@ async function launchBrowser(options = {}) {
   }
   try {
     const context = await getChromium().launchPersistentContext('', launchOptions(true));
+    await ensureKeeper(context);
     return { context, browser, headless: true, profile: '' };
   } catch (err) {
     if (err instanceof BrowserLaunchError) throw err;
@@ -190,18 +192,57 @@ async function launchBrowser(options = {}) {
   });
 }
 
+/** 保活标签页的标记：openPage 清理空白标签时不能把这类标签关掉 */
+const KEEPER = Symbol('aiModelBalanceKeeper');
+
+function isBlankPage(page) {
+  try { return page.url() === 'about:blank'; } catch (e) { return false; }
+}
+
+/**
+ * 确保浏览器里始终保留一个空白保活标签页。
+ *
+ * Chromium（Edge/Chrome）在关闭最后一个标签页时会直接退出整个浏览器进程：
+ * 多平台查询 / 登录共用一个浏览器实例，若前一个平台用完关掉标签、后一个平台还没开新页，
+ * 窗口里就是 0 个标签 → 浏览器退出 → 后续 context.newPage() 报
+ * "Target page, context or browser has been closed"，查询被中断。
+ * 有头登录窗口（login all）同样会受影响。所以启动时即认领一个空白标签作为保活标签，全程不关。
+ */
+async function ensureKeeper(context) {
+  const pages = context.pages();
+  for (const p of pages) {
+    if (p[KEEPER]) return p;
+  }
+  for (const p of pages) {
+    if (isBlankPage(p)) {
+      p[KEEPER] = true;
+      return p;
+    }
+  }
+  const keeper = await context.newPage();
+  keeper[KEEPER] = true;
+  return keeper;
+}
+
 /**
  * 打开一个标签页并访问 url。goto 超时不算失败（SSO 跳转或资源加载慢时页面其实已可用），
  * 真正的结论交给后面的轮询判断。
+ * 返回的页面由调用方关闭；保活标签页不会被 openPage 清理。
  */
 async function openPage(context, url, options = {}) {
+  const browser = typeof context.browser === 'function' ? context.browser() : null;
+  if (browser && !browser.isConnected()) {
+    throw new BrowserLaunchError('浏览器进程已退出（窗口内的标签页已全部关闭）', {
+      kind: 'closed',
+      hint: '请重新执行命令；登录时请保留窗口内至少一个标签页（空白保活标签）不要关闭。',
+    });
+  }
+  await ensureKeeper(context);
   const page = await context.newPage();
-  // 关掉启动时自带的空白标签页，避免窗口里多出一个 about:blank 标签
+  // 关掉除保活标签页之外的空白标签，避免窗口里多出 about:blank 标签
   for (const other of context.pages()) {
-    if (other === page) continue;
-    let isBlank = false;
-    try { isBlank = other.url() === 'about:blank'; } catch (e) { /* ignore */ }
-    if (isBlank) other.close().catch(() => {});
+    if (other === page || other[KEEPER]) continue;
+    if (isBlankPage(other)) other.close().catch(() => {});
   }
   page.setDefaultTimeout(15000);
   const { timeoutMs = 45000, waitUntil = 'domcontentloaded' } = options;
@@ -213,4 +254,4 @@ async function openPage(context, url, options = {}) {
   return page;
 }
 
-module.exports = { launchBrowser, openPage, resolveBrowser, buildLaunchOptions };
+module.exports = { launchBrowser, openPage, resolveBrowser, buildLaunchOptions, ensureKeeper };

@@ -1,6 +1,6 @@
 'use strict';
 
-const { launchBrowser, openPage } = require('./browser');
+const { launchBrowser, openPage, ensureKeeper } = require('./browser');
 const { pollProbe } = require('./probe');
 const config = require('./config');
 const { LoginRequiredError, ProviderError } = require('./errors');
@@ -170,6 +170,8 @@ async function withBrowser(options, fn) {
     browser: options.browser,
   });
   try {
+    // 再确认一次保活标签页在位：某些启动方式下启动时的 about:blank 可能被替换掉
+    await ensureKeeper(context);
     return await fn(context, { browser, headless });
   } finally {
     await context.close().catch(() => {});

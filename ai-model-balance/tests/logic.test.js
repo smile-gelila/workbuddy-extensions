@@ -99,3 +99,126 @@ test('pollProbe: error 立即返回', async () => {
   assert.equal(out.state, 'error');
   assert.equal(out.message, 'boom');
 });
+
+/**
+ * 模拟有头 Chromium：关闭窗口里最后一个标签页时，浏览器进程随之退出。
+ * 持久化上下文启动时自带一个 about:blank 标签页。
+ */
+function makeFakePersistentContext({ exitsOnLastClose = true } = {}) {
+  let connected = true;
+  const pages = [];
+  const browser = { isConnected: () => connected };
+  const closePage = (page) => {
+    const i = pages.indexOf(page);
+    if (i >= 0) pages.splice(i, 1);
+    page._closed = true;
+    if (exitsOnLastClose && pages.length === 0) connected = false;
+  };
+  const makePage = () => {
+    let url = 'about:blank';
+    const page = {
+      _closed: false,
+      url: () => url,
+      isClosed: () => page._closed,
+      setDefaultTimeout() {},
+      async goto(u) { url = u; },
+      async close() { if (!page._closed) closePage(page); },
+    };
+    return page;
+  };
+  pages.push(makePage());
+  const context = {
+    browser: () => browser,
+    pages: () => pages.slice(),
+    async newPage() {
+      if (!connected) throw new Error('browserContext.newPage: Target page, context or browser has been closed');
+      const p = makePage();
+      pages.push(p);
+      return p;
+    },
+  };
+  return { context, pages, isConnected: () => connected };
+}
+
+test('ensureKeeper: 复用启动自带的空白标签页，并保持全程不关', async () => {
+  const { ensureKeeper, openPage } = require('../scripts/lib/browser');
+  const { context, pages, isConnected } = makeFakePersistentContext();
+
+  await ensureKeeper(context);
+  assert.equal(pages.length, 1, '已有空白标签时不应多开标签');
+  const keeper = pages[0];
+
+  const p1 = await openPage(context, 'https://www.workbuddy.cn/profile/plans-usage');
+  assert.equal(pages.length, 2);
+  assert.equal(p1.url(), 'https://www.workbuddy.cn/profile/plans-usage');
+  await p1.close();
+
+  // 关掉工作标签后保活标签仍在，浏览器没有退出
+  assert.equal(pages.length, 1);
+  assert.equal(pages[0], keeper);
+  assert.equal(isConnected(), true);
+
+  // 下一个平台还能正常开标签页
+  const p2 = await openPage(context, 'https://platform.deepseek.com/usage');
+  assert.equal(p2.url(), 'https://platform.deepseek.com/usage');
+  await p2.close();
+  assert.equal(pages.length, 1);
+  assert.equal(isConnected(), true);
+  assert.equal(await ensureKeeper(context), keeper, '重复调用返回同一个保活标签');
+});
+
+test('ensureKeeper: 上下文里没有任何标签页时新建一个', async () => {
+  const { ensureKeeper } = require('../scripts/lib/browser');
+  const { context, pages } = makeFakePersistentContext({ exitsOnLastClose: false });
+  await pages[0].close();
+  assert.equal(pages.length, 0);
+  const keeper = await ensureKeeper(context);
+  assert.equal(pages.length, 1);
+  assert.equal(keeper.url(), 'about:blank');
+});
+
+test('openPage: 清理多余空白标签，但不关用户自己打开的网页标签', async () => {
+  const { openPage } = require('../scripts/lib/browser');
+  const { context, pages } = makeFakePersistentContext({ exitsOnLastClose: false });
+  const userTab = await context.newPage();
+  await userTab.goto('https://example.com/');
+  await openPage(context, 'https://platform.minimax.cn/console/usage');
+  await new Promise((r) => setTimeout(r, 10));
+  // 保活标签 + 用户标签 + 新开的工作标签 = 3；多余空白标签被清掉
+  assert.equal(pages.length, 3);
+  assert.ok(pages.some((p) => p.url() === 'https://example.com/'));
+});
+
+test('openPage: 浏览器进程已退出（所有标签页包括保活标签被关）时给出明确错误', async () => {
+  const { openPage, BrowserLaunchError } = (() => {
+    const b = require('../scripts/lib/browser');
+    return { ...b, BrowserLaunchError: require('../scripts/lib/errors').BrowserLaunchError };
+  })();
+  const { context, pages } = makeFakePersistentContext();
+  // 模拟用户手动关掉窗口里所有标签页（保活标签也被关）
+  for (const p of context.pages()) await p.close();
+  assert.equal(pages.length, 0);
+  await assert.rejects(
+    () => openPage(context, 'https://platform.deepseek.com/usage'),
+    (err) => err instanceof BrowserLaunchError && /浏览器进程已退出/.test(err.message),
+  );
+});
+
+test('回归: 有头模式关闭最后一个平台标签页后，后续平台查询不被中断', async () => {
+  // 复刻多平台查询/登录的用法：同一个上下文里依次 openPage → close，中间不能出现 0 个标签页
+  const { openPage, ensureKeeper } = require('../scripts/lib/browser');
+  const { context, pages } = makeFakePersistentContext();
+  await ensureKeeper(context);
+  const results = [];
+  for (const url of ['https://www.workbuddy.cn/profile/plans-usage', 'https://platform.deepseek.com/usage', 'https://platform.minimax.cn/console/usage']) {
+    const page = await openPage(context, url);
+    results.push(page.url());
+    await page.close();
+  }
+  assert.deepEqual(results, [
+    'https://www.workbuddy.cn/profile/plans-usage',
+    'https://platform.deepseek.com/usage',
+    'https://platform.minimax.cn/console/usage',
+  ]);
+  assert.equal(pages.length, 1);
+});
