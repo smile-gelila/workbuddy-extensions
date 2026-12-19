@@ -130,6 +130,8 @@ async function launchBrowser(options = {}) {
       const context = await getChromium().launchPersistentContext(profile, { ...base, headless: mode });
       return { context, browser, headless: mode, profile };
     } catch (err) {
+      // 缺少依赖（或自动安装失败）是确定结论，直接上抛，不要被后面的回退逻辑改写
+      if (err instanceof BrowserLaunchError) throw err;
       lastErr = err;
       if (isProfileLockError(err) || isMissingBrowserError(err)) break;
     }
@@ -153,6 +155,7 @@ async function launchBrowser(options = {}) {
     const context = await getChromium().launchPersistentContext('', { ...base, headless: true });
     return { context, browser, headless: true, profile: '' };
   } catch (err) {
+    if (err instanceof BrowserLaunchError) throw err;
     lastErr = err;
   }
 

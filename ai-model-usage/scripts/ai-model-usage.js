@@ -10,16 +10,21 @@ const runner = require('./lib/runner');
 
 const VERSION = config.version;
 
-/** 提示里展示的命令前缀：直接 node 运行时给出相对路径，npm link 后给出全局命令名 */
+/**
+ * 提示里展示的命令前缀：
+ *   在技能目录内直接 node 运行 → node scripts/ai-model-usage.js
+ *   其它情况（其它目录、经 npm link 运行）→ 指向技能目录内绝对路径的 node 命令，任何情况下都可直接执行
+ */
 function cliPrefix() {
   try {
     const path = require('path');
-    const entry = require.main && require.main.filename ? require.main.filename : '';
+    const fs = require('fs');
     const self = require.resolve('./ai-model-usage.js');
-    if (entry && path.resolve(entry) === path.resolve(self)) {
-      const rel = path.relative(process.cwd(), self);
-      if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return `node ${rel.split(path.sep).join('/')}`;
-    }
+    const rel = path.relative(process.cwd(), self);
+    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return `node ${rel.split(path.sep).join('/')}`;
+    const real = fs.realpathSync.native ? fs.realpathSync.native(self) : fs.realpathSync(self);
+    // 展示与过程无关的统一路径（正斜杠），避免同一提示因调用方式不同而出现两种写法
+    return `node "${real.split(path.sep).join('/')}"`;
   } catch (e) { /* ignore */ }
   return 'ai-model-usage';
 }

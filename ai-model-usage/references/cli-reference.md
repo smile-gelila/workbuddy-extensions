@@ -112,7 +112,7 @@ MiniMax  可用额度  更新于 2026-12-19 19:30:00
   139.05M Token    98.9%
 ```
 
-未登录时该平台输出（命令前缀随调用方式变化，直接 `node` 运行时为 `node scripts/ai-model-usage.js`）：
+未登录时该平台输出（命令前缀随调用方式变化：在技能目录内直接运行为 `node scripts/ai-model-usage.js`，在其它目录或经 `npm link` 运行时为 `node "<技能目录>/scripts/ai-model-usage.js"` 的绝对路径写法）：
 
 ```
 ✗ DeepSeek 查询失败：未登录或登录状态已过期
