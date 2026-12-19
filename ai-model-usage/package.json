@@ -1,0 +1,23 @@
+{
+  "name": "ai-model-usage",
+  "version": "1.0.0",
+  "description": "命令行查询 AI 平台余额与用量：WorkBuddy / DeepSeek / MiniMax",
+  "license": "MIT",
+  "bin": {
+    "ai-model-usage": "bin/ai-model-usage.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node bin/ai-model-usage.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

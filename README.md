@@ -2,7 +2,7 @@
 
 [简体中文](README_CN.md) | **English**
 
-**WorkBuddy in-house extension collection**: 1 tool · 9 skills · 0 connectors.
+**WorkBuddy in-house extension collection**: 2 tools · 9 skills · 0 connectors.
 
 Skill source lives in a single Git repository: on Windows, skills are linked into local skills directories using NTFS directory junctions; on other platforms it automatically falls back to directory symlinks. Together with commit linting and machine validation, this lets "editing skills" and "using skills" share the same files — the repository is the single source of truth, and local skills directories are just its entry points.
 
@@ -21,6 +21,7 @@ Skill source lives in a single Git repository: on Windows, skills are linked int
 - **Sync model config**: Windows + PowerShell + scheduled task (registering the S4U task requires administrator privileges)
 - **Sync terminal proxy**: Windows + PowerShell 5.1+; Git Bash / MSYS2 / PowerShell 7 / VS Code / Git are used if present and skipped otherwise; GitHub SSH proxying requires `connect.exe` bundled with Git for Windows
 - **Report and data scripts**: Python 3; third-party dependencies are listed in each `SKILL.md`, currently only `reset-yinxiangbiji-updatedtime` needs any (`evernote3`, `thrift`)
+- **AI platform balance CLI (ai-model-usage)**: Node.js 18+; needs Microsoft Edge or Google Chrome installed (the tool drives the browser to reuse each platform's web login state); the only dependency is `playwright-core`; see [ai-model-usage/README.md](ai-model-usage/README.md) for each platform's metrics and login flow
 
 ## Path conventions
 
@@ -64,6 +65,7 @@ So read the path conventions in `junction-skill-repository` before moving the re
 ### Tools
 
 - **Git commit message lint** — Conventional Commits commit message validation hook: POSIX sh, zero dependencies, works globally or per repository, supports chaining existing repository hooks and CI range validation. (Platform: cross-platform; docs: [git-commitlint](git-commitlint/README.md))
+- **AI platform balance lookup (ai-model-usage)** — Command-line lookup of current balances and usage: WorkBuddy credits (available credits plus plan base / bonus / top-up / platform-reward breakdown), DeepSeek topped-up balance and usage (today / last 7 days / last 30 days), and MiniMax plan quotas, credits and daily token usage. Drives the locally installed Edge/Chrome through `playwright-core` to reuse each site's login state and calls the same APIs the web pages use, so numbers match the site; supports `--json`, per-platform timeouts and login state management (`login` / `logout` / `status`). (Platform: cross-platform, requires Chrome or Edge; docs: [ai-model-usage](ai-model-usage/README.md))
 
 ### Skills
 
@@ -154,6 +156,7 @@ The `version` field in `SKILL.md` frontmatter is the single source of skill vers
 ├── README.md                           # English README
 ├── README_CN.md                        # Chinese README
 ├── SECURITY.md                         # Security policy
+├── ai-model-usage/                     # AI platform balance CLI
 ├── business-finance-brief/             # Business & finance brief
 ├── git-commitlint/                     # Commit message lint
 ├── junction-skill-repository/          # Link skill repository

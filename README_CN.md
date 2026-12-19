@@ -2,7 +2,7 @@
 
 **简体中文** | [English](README.md)
 
-**WorkBuddy 自研扩展集合**：1 个工具 · 9 个技能 · 0 个连接器。
+**WorkBuddy 自研扩展集合**：2 个工具 · 9 个技能 · 0 个连接器。
 
 技能源码集中在一个 Git 仓库里：Windows 上用 NTFS 目录联接（Junction）接入本地 skills 目录，其它平台自动改用目录符号链接；再配合提交规范与机器校验，让「改技能」和「用技能」共用同一份文件——仓库是唯一真相源，本地 skills 目录只是它的入口。
 
@@ -21,6 +21,7 @@
 - **同步模型配置**：Windows + PowerShell + 计划任务（注册 S4U 任务需管理员权限）
 - **同步终端代理**：Windows + PowerShell 5.1+；Git Bash / MSYS2 / PowerShell 7 / VS Code / Git 按需存在，缺哪个自动跳过；GitHub SSH 代理需要 Git for Windows 自带的 `connect.exe`
 - **报告与数据脚本**：Python 3；第三方依赖见各 `SKILL.md`，目前只有 `reset-yinxiangbiji-updatedtime` 需要（`evernote3`、`thrift`）
+- **AI 平台余额查询（ai-model-usage）**：Node.js 18+；需要本机已安装 Microsoft Edge 或 Google Chrome（工具驱动浏览器复用网页登录态）；唯一依赖 `playwright-core`，各平台口径与登录方式见 [ai-model-usage/README.md](ai-model-usage/README.md)
 
 ## 路径约定
 
@@ -64,6 +65,7 @@
 ### 工具
 
 - **Git 提交规范校验** — Conventional Commits 提交信息校验钩子：POSIX sh 实现、零依赖，可全局或单仓库接入，支持透传仓库原有钩子与 CI 历史校验。（平台：跨平台；文档：[git-commitlint](git-commitlint/README.md)）
+- **AI 平台余额查询（ai-model-usage）** — 命令行实时查询 WorkBuddy 积分（可用积分与套餐基础/赠送/购买/平台奖励拆分）、DeepSeek 充值余额与用量（今日 / 近 7 天 / 近 30 天）、MiniMax 订阅配额与积分余额；用 `playwright-core` 驱动本机 Edge/Chrome 复用各平台网页登录态，调用页面同款接口取数，输出口径与网页一致；支持 `--json`、单平台超时与登录态管理（`login` / `logout` / `status`）。（平台：跨平台，需 Chrome 或 Edge；文档：[ai-model-usage](ai-model-usage/README.md)）
 
 ### 技能
 
@@ -154,6 +156,7 @@
 ├── README.md                           # 英文说明
 ├── README_CN.md                        # 中文说明
 ├── SECURITY.md                         # 安全策略
+├── ai-model-usage/                     # AI 平台余额查询
 ├── business-finance-brief/             # 商业财经简报
 ├── git-commitlint/                     # 提交规范校验
 ├── junction-skill-repository/          # 联接技能仓库

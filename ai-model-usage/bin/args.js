@@ -1,0 +1,137 @@
+'use strict';
+
+/**
+ * 命令行参数解析（不依赖 playwright-core，便于单独测试）。
+ * 平台别名与注册表在本文件维护一份轻量映射，runner.js 使用同一份别名表。
+ */
+const config = require('../src/config');
+const { CliUsageError } = require('../src/errors');
+
+const ALL_IDS = ['workbuddy', 'deepseek', 'minimax'];
+const ALIASES = {
+  workbuddy: 'workbuddy', wb: 'workbuddy', 'work-buddy': 'workbuddy', codebuddy: 'workbuddy',
+  deepseek: 'deepseek', ds: 'deepseek', 'deep-seek': 'deepseek',
+  minimax: 'minimax', mm: 'minimax', 'mini-max': 'minimax',
+};
+
+const HELP = `ai-model-usage ${config.version} — 命令行查询 AI 平台余额与用量
+
+用法:
+  ai-model-usage [命令] [平台...] [选项]
+
+命令:
+  balance [平台...]       查询余额与用量（默认命令，可省略）
+  login <平台>            打开浏览器登录并保存登录态
+  logout <平台|all>       清除已保存的登录态
+  status                  查看各平台登录状态与数据目录
+  help                    显示本帮助
+
+平台:
+  workbuddy (别名 wb)     WorkBuddy 积分（https://www.workbuddy.cn/profile/plans-usage）
+  deepseek  (别名 ds)     DeepSeek 充值余额与今日用量（https://platform.deepseek.com/usage）
+  minimax   (别名 mm)     MiniMax 订阅配额与积分余额（https://platform.minimax.cn/console/usage）
+
+不指定平台时查询全部平台。
+
+选项:
+  -p, --period <范围>     统计周期：today（默认）| 7d | 30d
+                          DeepSeek 另支持 yesterday | thisMonth | lastMonth
+      --json              以 JSON 输出（便于脚本处理）
+      --no-color          关闭彩色输出
+  -t, --timeout <秒>      单个平台等待超时，默认 ${config.defaultTimeoutMs / 1000} 秒
+      --browser <路径>    指定 Chrome/Edge/Chromium 可执行文件
+  -h, --help              显示帮助
+  -v, --version           显示版本号
+
+示例:
+  ai-model-usage                      查询全部平台
+  ai-model-usage deepseek --period 7d 查询 DeepSeek 近 7 天用量
+  ai-model-usage wb mm --json         以 JSON 输出 WorkBuddy 与 MiniMax
+  ai-model-usage login minimax        登录 MiniMax（首次使用前执行）
+
+登录态保存在 ${config.profileDir}
+`;
+
+function parseArgs(argv) {
+  const opts = {
+    command: 'balance', providers: [], period: null, json: false, color: null,
+    timeoutSec: config.defaultTimeoutMs / 1000, browser: null, help: false, version: false,
+  };
+  const args = argv.slice();
+  const positionals = [];
+  const takeValue = (i, name) => {
+    if (i + 1 >= args.length) throw new CliUsageError(`选项 ${name} 需要一个值`);
+    return args[i + 1];
+  };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-h' || a === '--help') { opts.help = true; continue; }
+    if (a === '-v' || a === '--version') { opts.version = true; continue; }
+    if (a === '-p' || a === '--period') {
+      const v = takeValue(i, a); i++;
+      opts.period = String(v).toLowerCase();
+      continue;
+    }
+    if (a.startsWith('--period=')) { opts.period = a.slice(9).toLowerCase(); continue; }
+    if (a === '--json') { opts.json = true; continue; }
+    if (a === '--no-color') { opts.color = false; continue; }
+    if (a === '--color') { opts.color = true; continue; }
+    if (a === '-t' || a === '--timeout') {
+      const v = takeValue(i, a); i++;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n <= 0) throw new CliUsageError(`--timeout 需要正数（秒），收到：${v}`);
+      opts.timeoutSec = n;
+      continue;
+    }
+    if (a.startsWith('--timeout=')) {
+      const n = Number(a.slice(10));
+      if (!Number.isFinite(n) || n <= 0) throw new CliUsageError('--timeout 需要正数（秒）');
+      opts.timeoutSec = n;
+      continue;
+    }
+    if (a === '--browser') { opts.browser = takeValue(i, a); i++; continue; }
+    if (a.startsWith('--browser=')) { opts.browser = a.slice(10); continue; }
+    if (a.startsWith('-')) throw new CliUsageError(`未知选项：${a}`);
+    positionals.push(a);
+  }
+
+  if (positionals.length > 0) {
+    const first = positionals[0].toLowerCase();
+    if (['balance', 'login', 'logout', 'status', 'help'].includes(first)) {
+      opts.command = first;
+      positionals.shift();
+    }
+  }
+  if (opts.command === 'help') opts.help = true;
+
+  const knownPeriods = ['today', '7d', '30d', 'yesterday', 'thisMonth', 'lastMonth'];
+  if (opts.period !== null && !knownPeriods.includes(opts.period)) {
+    throw new CliUsageError(`不支持的周期：${opts.period}（可选：today / 7d / 30d / yesterday / thisMonth / lastMonth）`);
+  }
+
+  for (const name of positionals) {
+    const key = name.toLowerCase();
+    if (key === 'all') { opts.providers = ALL_IDS.slice(); continue; }
+    const id = ALIASES[key];
+    if (!id) throw new CliUsageError(`未知平台：${name}（可选：${ALL_IDS.join(' / ')} / all）`);
+    if (!opts.providers.includes(id)) opts.providers.push(id);
+  }
+
+  if (opts.command === 'login' && opts.providers.length !== 1) {
+    throw new CliUsageError('login 命令需要且只能指定一个平台，例如：ai-model-usage login deepseek');
+  }
+  if (opts.command === 'logout' && opts.providers.length === 0) {
+    opts.providers = ALL_IDS.slice();
+  }
+  if (opts.command === 'balance' && opts.providers.length === 0) {
+    opts.providers = ALL_IDS.slice();
+  }
+  return opts;
+}
+
+/** 解析平台名称/别名，返回标准 id；未知返回 null */
+function resolveProviderId(name) {
+  return ALIASES[String(name || '').trim().toLowerCase()] || null;
+}
+
+module.exports = { parseArgs, resolveProviderId, HELP, ALL_IDS };

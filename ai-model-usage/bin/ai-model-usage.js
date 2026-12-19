@@ -1,0 +1,236 @@
+#!/usr/bin/env node
+'use strict';
+
+const config = require('../src/config');
+const { CliUsageError, LoginRequiredError, BrowserLaunchError } = require('../src/errors');
+const { renderResult } = require('../src/display');
+const { formatDate } = require('../src/util');
+const { parseArgs, HELP } = require('./args');
+const runner = require('../src/runner');
+
+const VERSION = config.version;
+
+function useColor(opts) {
+  if (opts.color !== null) return opts.color;
+  if (process.env.NO_COLOR) return false;
+  return !!process.stdout.isTTY;
+}
+
+function nowText() {
+  return formatDate(new Date());
+}
+
+async function cmdBalance(opts) {
+  const entries = opts.providers.map((id) => runner.PROVIDERS.find((p) => p.id === id));
+  const results = [];
+  const errors = [];
+
+  // 只启动一次浏览器，多个平台复用同一个浏览器上下文（各平台一个标签页，用完即关）
+  await runner.withBrowser({ headless: true, browser: opts.browser }, async (context) => {
+    for (const entry of entries) {
+      try {
+        const period = opts.period || config.defaultPeriod;
+        const result = await runner.queryProvider(context, entry, {
+          period,
+          timeoutMs: opts.timeoutSec * 1000,
+          browser: opts.browser,
+        });
+        result._meta = { time: nowText() };
+        results.push(result);
+        if (!opts.json) {
+          if (results.length > 1) process.stdout.write('\n');
+          process.stdout.write(renderResult(result, { color: useColor(opts), time: result._meta.time }).join('\n') + '\n');
+        }
+      } catch (err) {
+        errors.push({ entry, err });
+        if (!opts.json) {
+          if (results.length > 0 || errors.length > 1) process.stdout.write('\n');
+          process.stdout.write(formatError(entry, err) + '\n');
+        }
+      }
+    }
+  });
+
+  if (opts.json) {
+    const out = {
+      generatedAt: new Date().toISOString(),
+      results: results.map((r) => {
+        const { _meta, ...rest } = r;
+        return rest;
+      }),
+      errors: errors.map(({ entry, err }) => ({
+        provider: entry.id,
+        code: err.code || 'ERROR',
+        message: err.message,
+        hint: err.hint || '',
+        ...(err instanceof LoginRequiredError ? { loginCommand: `ai-model-usage login ${entry.id}` } : {}),
+      })),
+    };
+    process.stdout.write(JSON.stringify(out, null, 2) + '\n');
+  }
+  return errors.length === 0 ? 0 : (results.length > 0 ? 2 : 1);
+}
+
+function formatError(entry, err) {
+  const lines = [];
+  lines.push(`✗ ${entry.label} 查询失败：${err.message}`);
+  if (err instanceof LoginRequiredError) {
+    lines.push(`  → 请先登录：ai-model-usage login ${entry.id}`);
+    if (entry.module.provider.loginHint) lines.push(`  → ${entry.module.provider.loginHint}`);
+  } else if (err.code === 'LOGIN_REQUIRED') {
+    lines.push(`  → 请先登录：ai-model-usage login ${entry.id}`);
+  } else if (err.hint) {
+    lines.push(`  → ${err.hint}`);
+  }
+  return lines.join('\n');
+}
+
+async function cmdLogin(opts) {
+  const entry = runner.PROVIDERS.find((p) => p.id === opts.providers[0]);
+  process.stdout.write(`即将打开浏览器窗口，请登录 ${entry.label}（${entry.module.provider.loginUrl}）\n`);
+  process.stdout.write(entry.module.provider.loginHint + '\n');
+  process.stdout.write(`登录窗口最多等待 ${Math.round((opts.loginTimeoutSec || 300))} 秒；完成后会自动关闭。\n\n`);
+
+  let outcome;
+  try {
+    outcome = await runner.withBrowser({ headless: false, browser: opts.browser }, async (context, info) => {
+      if (info && info.headless) {
+        // 没有图形界面可用时无法完成交互式登录
+        return { ok: false, reason: 'headless' };
+      }
+      return runner.loginProvider(context, entry, {
+        timeoutMs: (opts.loginTimeoutSec || 300) * 1000,
+      });
+    });
+  } catch (err) {
+    if (err instanceof BrowserLaunchError) {
+      process.stdout.write(`✗ 无法打开浏览器：${err.message}\n`);
+      if (err.hint) process.stdout.write(`  → ${err.hint}\n`);
+      return 1;
+    }
+    throw err;
+  }
+  if (outcome.reason === 'headless') {
+    process.stdout.write('✗ 当前环境无法打开图形界面，登录需要在有桌面的环境（或带浏览器的终端）中执行。\n');
+    return 1;
+  }
+
+  if (outcome.ok) {
+    process.stdout.write(`✓ ${entry.label} 登录成功，登录态已保存。\n\n`);
+    process.stdout.write(renderResult(outcome.result, { color: useColor(opts), time: nowText() }).join('\n') + '\n');
+    return 0;
+  }
+  if (outcome.reason === 'aborted') {
+    process.stdout.write(`登录窗口被关闭，${entry.label} 未能确认登录成功。\n`);
+    return 1;
+  }
+  if (outcome.reason === 'error') {
+    process.stdout.write(`✗ ${entry.label} 登录后查询失败：${outcome.message}\n`);
+    return 1;
+  }
+  process.stdout.write(`等待登录超时，${entry.label} 登录态未保存。请重试：ai-model-usage login ${entry.id}\n`);
+  return 1;
+}
+
+async function cmdStatus(opts) {
+  const dir = config.profileDir;
+  process.stdout.write(`数据目录：${dir}\n`);
+  process.stdout.write('提示：登录态保存在浏览器的本地存储中，以下状态为实时检测结果。\n\n');
+  try {
+    await runner.withBrowser({ headless: true, browser: opts.browser }, async (context) => {
+      for (const p of runner.PROVIDERS) {
+        let state = '未登录';
+        try {
+          const r = await runner.queryProvider(context, p, {
+            timeoutMs: Math.min(opts.timeoutSec, 20) * 1000,
+            browser: opts.browser,
+          });
+          state = `已登录（${p.label} 数据正常）`;
+          if (p.id === 'workbuddy' && r.planName) state += `，当前套餐：${r.planName}`;
+        } catch (err) {
+          if (err instanceof LoginRequiredError) state = '未登录';
+          else state = `已登录但查询异常：${err.message}`;
+        }
+        process.stdout.write(`  ${p.id.padEnd(10)} ${state}\n`);
+      }
+    });
+  } catch (err) {
+    if (err instanceof BrowserLaunchError) {
+      process.stderr.write(`✗ 浏览器启动失败：${err.message}\n`);
+      if (err.hint) process.stderr.write(`  → ${err.hint}\n`);
+      return 3;
+    }
+    throw err;
+  }
+  return 0;
+}
+
+async function cmdLogout(opts) {
+  const entries = opts.providers.map((id) => runner.PROVIDERS.find((p) => p.id === id));
+  let failed = 0;
+  try {
+    await runner.withBrowser({ headless: true, browser: opts.browser }, async (context) => {
+      for (const entry of entries) {
+        try {
+          const cleared = await runner.logoutProvider(context, entry);
+          process.stdout.write(`✓ 已清除 ${entry.label} 登录态（清理 Cookie ${cleared} 条）\n`);
+        } catch (err) {
+          failed++;
+          process.stdout.write(`✗ 清除 ${entry.label} 登录态失败：${err.message}\n`);
+        }
+      }
+    });
+  } catch (err) {
+    if (err instanceof BrowserLaunchError) {
+      process.stderr.write(`✗ 浏览器启动失败：${err.message}\n`);
+      if (err.hint) process.stderr.write(`  → ${err.hint}\n`);
+      return 3;
+    }
+    throw err;
+  }
+  return failed ? 1 : 0;
+}
+
+async function main(argv) {
+  let opts;
+  try {
+    opts = parseArgs(argv);
+  } catch (err) {
+    if (err instanceof CliUsageError) {
+      process.stderr.write(`错误：${err.message}\n\n运行 ai-model-usage --help 查看用法。\n`);
+      return 64;
+    }
+    throw err;
+  }
+  if (opts.help) { process.stdout.write(HELP); return 0; }
+  if (opts.version) { process.stdout.write(VERSION + '\n'); return 0; }
+
+  try {
+    switch (opts.command) {
+      case 'balance': return await cmdBalance(opts);
+      case 'login': return await cmdLogin(opts);
+      case 'status': return await cmdStatus(opts);
+      case 'logout': return await cmdLogout(opts);
+      default: process.stderr.write(HELP); return 64;
+    }
+  } catch (err) {
+    if (err instanceof BrowserLaunchError) {
+      process.stderr.write(`✗ 浏览器启动失败：${err.message}\n`);
+      if (err.hint) process.stderr.write(`  → ${err.hint}\n`);
+      return 3;
+    }
+    process.stderr.write(`✗ 发生错误：${err && err.message ? err.message : err}\n`);
+    return 1;
+  }
+}
+
+if (require.main === module) {
+  main(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  }).catch((err) => {
+    process.stderr.write(`✗ 未处理的错误：${err && err.stack ? err.stack : err}\n`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { main };
