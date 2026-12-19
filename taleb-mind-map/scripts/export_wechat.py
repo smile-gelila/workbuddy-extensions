@@ -70,7 +70,7 @@ def h(style: str) -> str:
 
 S = {
     # ---- 五步收束前的总览导视图（单列块级，等比缩放，绝不撑破容器）
-    "hero-map": "margin:16px 0 26px;text-align:center;font-size:0;white-space:normal;",
+    "hero-map": "margin:14px 0 32px;text-align:center;font-size:0;white-space:normal;",
     "hero-map-img": f"display:inline-block;width:100%;max-width:100%;height:auto;"
                     f"border:1px solid {COLORS['line']};border-radius:8px;box-sizing:border-box;",
     # ---- 头部
@@ -408,7 +408,7 @@ class Renderer:
             return
         joined = " · ".join(labels)
         self.w(
-            f"<p style=\"margin:18px 0 0;padding:10px 14px;border:1px dashed {COLORS['line']};"
+            f"<p style=\"margin:22px 0 0;padding:10px 14px;border:1px dashed {COLORS['line']};"
             f"border-radius:8px;font-size:12px;color:{COLORS['ink3']};text-align:center;\">"
             f"本文结构：{esc(joined)}</p>"
         )

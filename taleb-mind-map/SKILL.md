@@ -155,7 +155,7 @@ python scripts/export_wechat.py "塔勒布的思想地图.html" -o "塔勒布的
    赭黄＝其余三部（随机生存的智慧、动态对冲、肥尾效应）。朱红只做结构强调，不做分类。
 5. **两张表的顺序不同是刻意的**：先按原著年讲思想怎么长出来，再按大陆首版年讲读者怎么读到的。
 6. **页脚署名不动**，只更新修订时间。署名真源是 `assets/template.html` 的 `.page-footer`
-   （`@smile-gelila 读书笔记 + AI 前端工程训练共创。`）；`references/content.md` 第 6 节只是镜像，
+   （`@smile-gelila 读书笔记`）；`references/content.md` 第 6 节只是镜像，
    两者不一致时以模板为准，不要把署名改成另一个版本。
 
 ## 常见改法

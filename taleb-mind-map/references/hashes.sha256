@@ -5,7 +5,7 @@
 # 模板里的 <svg> 是 assets/icons/*.svg 的模板副本，base64 是 assets/covers/*.jpg 的模板副本。
 # 源素材与模板副本可能不等价（压缩/尺寸不同），本清单分别记录，不要求两两相等。
 
-9b209b0d689ed49c81737143345ba62eef635a78a5b2e5978d290391730068f5  assets/template.html#hero-map-base64-longest-line
+a1af2205000268d3f27fad49e6d1ffc0b681f3e73a4b59c7999356d40d60e8f7  assets/template.html#hero-map-base64-longest-line
 13b925aba16ee35400981e784c3483680c8bc90c84e166546629a9fadab001b1  assets/icons/coming.svg
 0f2e01a9d4a98f2bd05324dfb06d8b5a1d3661e27380b989109c052b8620a3e2  assets/icons/flow-1.svg
 579b907fbab8e6dc3f748d7ab250fb7e21ac9cc8dae5296046cf7a60e2a528e7  assets/icons/flow-2.svg
