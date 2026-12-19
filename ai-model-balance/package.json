@@ -1,17 +1,17 @@
 {
-  "name": "ai-model-usage",
+  "name": "ai-model-balance",
   "version": "1.0.0",
   "description": "命令行查询 AI 平台余额与用量：WorkBuddy / DeepSeek / MiniMax",
   "license": "MIT",
   "bin": {
-    "ai-model-usage": "scripts/ai-model-usage.js"
+    "ai-model-balance": "scripts/ai-model-balance.js"
   },
   "files": [
     "scripts"
   ],
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "start": "node scripts/ai-model-usage.js"
+    "start": "node scripts/ai-model-balance.js"
   },
   "engines": {
     "node": ">=18"

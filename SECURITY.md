@@ -30,7 +30,7 @@
 - **本地链接与计划任务**：`junction-skill-repository` 会创建和移除本机的目录联接，`sync-model-config` 会注册和注销计划任务。涉及误删、越权或提权的问题属于本仓库范围。
 - **提交钩子加载配置**：`git-commitlint` 会把仓库根 `.commitlintrc` 当作 shell 文件加载。处理不受信任的仓库时，可在 `~/.commitlintrc` 中设置 `CL_ALLOW_REPO_CONFIG=0` 关闭仓库级配置加载。
 - **报告类技能的产物与同步**：报告脚本在本地把数据与模板生成为单文件 HTML；「同步资料库」由显式调用的脚本借助 WorkBuddy 自带的 `import_html.py` 上传或覆盖同名节点，请只同步确认可存入资料库的内容。
-- **平台登录态与本地浏览器**：`ai-model-usage` 用 `playwright-core` 驱动本机 Edge / Chrome，登录态（Cookie、localStorage）保存在本机 `~/.ai-model-usage/browser-profile`（可用 `AI_MODEL_USAGE_HOME` 更改），唯一依赖 `playwright-core` 在缺失时自动装到 `~/.ai-model-usage/deps`；技能只做只读查询与 `logout` 时的 Cookie 清理，不上传登录态、不代填账号密码。把技能目录的 `scripts/` 替换成不可信版本等于交出对已登录平台账户的读取权限，只应从本仓库运行。
+- **平台登录态与本地浏览器**：`ai-model-balance` 用 `playwright-core` 驱动本机 Edge / Chrome，登录态（Cookie、localStorage）保存在本机 `~/.ai-model-balance/browser-profile`（可用 `AI_MODEL_BALANCE_HOME` 更改），唯一依赖 `playwright-core` 在缺失时自动装到 `~/.ai-model-balance/deps`；技能只做只读查询与 `logout` 时的 Cookie 清理，不上传登录态、不代填账号密码。把技能目录的 `scripts/` 替换成不可信版本等于交出对已登录平台账户的读取权限，只应从本仓库运行。
 
 ## 不在范围内
 

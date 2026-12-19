@@ -14,7 +14,7 @@ function getChromium() {
     if (r.error === 'install-failed') {
       throw new BrowserLaunchError(`缺少依赖 ${deps.PKG_NAME}，且自动安装失败`, {
         kind: 'deps',
-        hint: `请手动安装：npm install --prefix "${deps.depsRoot()}" ${deps.PKG_NAME}（或设置环境变量 AI_MODEL_USAGE_DEPS 指向已有的依赖目录）`,
+        hint: `请手动安装：npm install --prefix "${deps.depsRoot()}" ${deps.PKG_NAME}（或设置环境变量 AI_MODEL_BALANCE_DEPS 指向已有的依赖目录）`,
       });
     }
     throw new BrowserLaunchError(`缺少依赖 ${deps.PKG_NAME}`, {
@@ -62,16 +62,16 @@ function linuxCandidates() {
 
 /**
  * 解析要使用的 Chromium 内核浏览器。
- * 优先级：--browser / AI_MODEL_USAGE_BROWSER 指定的可执行文件 > 系统已安装的 Chrome/Edge > playwright 自带内核
+ * 优先级：--browser / AI_MODEL_BALANCE_BROWSER 指定的可执行文件 > 系统已安装的 Chrome/Edge > playwright 自带内核
  */
 function resolveBrowser(options = {}) {
   const env = process.env;
-  const explicit = options.executablePath || options.browser || env.AI_MODEL_USAGE_BROWSER;
+  const explicit = options.executablePath || options.browser || env.AI_MODEL_BALANCE_BROWSER;
   if (explicit) {
     if (!fs.existsSync(explicit)) {
       throw new BrowserLaunchError(`未找到指定的浏览器可执行文件：${explicit}`, {
         kind: 'explicit-missing',
-        hint: '请检查 --browser 或环境变量 AI_MODEL_USAGE_BROWSER 指向的路径是否正确。',
+        hint: '请检查 --browser 或环境变量 AI_MODEL_BALANCE_BROWSER 指向的路径是否正确。',
       });
     }
     return { name: 'custom', executablePath: explicit };
@@ -140,7 +140,7 @@ async function launchBrowser(options = {}) {
   if (isMissingBrowserError(lastErr)) {
     throw new BrowserLaunchError('未找到可用的 Chrome / Edge / Chromium 浏览器', {
       kind: 'not-found',
-      hint: '请安装 Microsoft Edge 或 Google Chrome；或设置环境变量 AI_MODEL_USAGE_BROWSER 指向浏览器可执行文件；或执行 npx playwright install chromium。',
+      hint: '请安装 Microsoft Edge 或 Google Chrome；或设置环境变量 AI_MODEL_BALANCE_BROWSER 指向浏览器可执行文件；或执行 npx playwright install chromium。',
     });
   }
 
@@ -148,7 +148,7 @@ async function launchBrowser(options = {}) {
   if (!headless) {
     throw new BrowserLaunchError(`无法启动浏览器：${(lastErr && lastErr.message) || lastErr}`, {
       kind: 'other',
-      hint: '请确认本机可以正常启动 Edge / Chrome；也可以设置环境变量 AI_MODEL_USAGE_BROWSER 指定浏览器路径。',
+      hint: '请确认本机可以正常启动 Edge / Chrome；也可以设置环境变量 AI_MODEL_BALANCE_BROWSER 指定浏览器路径。',
     });
   }
   try {
@@ -160,14 +160,14 @@ async function launchBrowser(options = {}) {
   }
 
   if (isProfileLockError(lastErr)) {
-    throw new BrowserLaunchError('浏览器配置目录正被另一个 ai-model-usage 进程占用', {
+    throw new BrowserLaunchError('浏览器配置目录正被另一个 ai-model-balance 进程占用', {
       kind: 'profile-locked',
       hint: '请等另一个查询结束（或登录窗口关闭）后再试。',
     });
   }
   throw new BrowserLaunchError(`无法启动浏览器：${(lastErr && lastErr.message) || lastErr}`, {
     kind: 'other',
-    hint: '请确认本机可以正常启动 Edge / Chrome；也可以设置环境变量 AI_MODEL_USAGE_BROWSER 指定浏览器路径。',
+    hint: '请确认本机可以正常启动 Edge / Chrome；也可以设置环境变量 AI_MODEL_BALANCE_BROWSER 指定浏览器路径。',
   });
 }
 

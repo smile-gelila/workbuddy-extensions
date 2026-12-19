@@ -1,6 +1,6 @@
 # 平台指标口径与取数方式
 
-`ai-model-usage` 用 `playwright-core` 驱动本机 Edge / Chrome 的持久化配置目录（`<数据目录>/browser-profile`），复用 `login` 时留下的登录态，然后在**页面上下文**里调用各平台网页自己使用的接口（`fetch` 同源或跨域带 Cookie），因此：
+`ai-model-balance` 用 `playwright-core` 驱动本机 Edge / Chrome 的持久化配置目录（`<数据目录>/browser-profile`），复用 `login` 时留下的登录态，然后在**页面上下文**里调用各平台网页自己使用的接口（`fetch` 同源或跨域带 Cookie），因此：
 
 - 输出数字与网页上看到的完全同口径（同一接口、同一字段、同样的拼接规则）；
 - 不抓取、不解析页面 DOM，也不依赖页面改版后的 class 名；只依赖页面 URL 与这几个接口；

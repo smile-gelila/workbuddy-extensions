@@ -21,7 +21,7 @@ Skill source lives in a single Git repository: on Windows, skills are linked int
 - **Sync model config**: Windows + PowerShell + scheduled task (registering the S4U task requires administrator privileges)
 - **Sync terminal proxy**: Windows + PowerShell 5.1+; Git Bash / MSYS2 / PowerShell 7 / VS Code / Git are used if present and skipped otherwise; GitHub SSH proxying requires `connect.exe` bundled with Git for Windows
 - **Report and data scripts**: Python 3; third-party dependencies are listed in each `SKILL.md`, currently only `reset-yinxiangbiji-updatedtime` needs any (`evernote3`, `thrift`)
-- **AI model balance (ai-model-usage)**: Node.js 18+; needs Microsoft Edge or Google Chrome installed (drives the browser to reuse each platform's web login state); the only dependency is `playwright-core` (auto-installed to `~/.ai-model-usage/deps` on first run; offline install steps in `SKILL.md`); `login` needs a desktop session to show the browser window
+- **AI model balance (ai-model-balance)**: Node.js 18+; needs Microsoft Edge or Google Chrome installed (drives the browser to reuse each platform's web login state); the only dependency is `playwright-core` (auto-installed to `~/.ai-model-balance/deps` on first run; offline install steps in `SKILL.md`); `login` needs a desktop session to show the browser window
 
 ## Path conventions
 
@@ -80,7 +80,7 @@ So read the path conventions in `junction-skill-repository` before moving the re
 
 **Balances and usage**
 
-- **AI Model Balance** — one command for balances and usage across WorkBuddy, DeepSeek and MiniMax with numbers matching each web console: WorkBuddy available / total credits broken down into plan base / bonus / top-up / platform reward, DeepSeek topped-up balance, granted balance, total cost and period cost / API requests / tokens, MiniMax plan quotas (5-hour and weekly limits as used percentage with reset countdown, bonus video quota), credit balance and buckets, daily LLM tokens and cache hit rate; drives the local Edge/Chrome via `playwright-core` to reuse the web login state and calls the same APIs from inside the page; supports `--period` (today / 7d / 30d), `--json` and login state management (`status` / `login` / `logout`). (Platform: cross-platform, requires Chrome or Edge and a desktop session; docs: [ai-model-usage](ai-model-usage/SKILL.md))
+- **AI Model Balance** — one command for balances and usage across WorkBuddy, DeepSeek and MiniMax with numbers matching each web console: WorkBuddy available / total credits broken down into plan base / bonus / top-up / platform reward, DeepSeek topped-up balance, granted balance, total cost and period cost / API requests / tokens, MiniMax plan quotas (5-hour and weekly limits as used percentage with reset countdown, bonus video quota), credit balance and buckets, daily LLM tokens and cache hit rate; drives the local Edge/Chrome via `playwright-core` to reuse the web login state and calls the same APIs from inside the page; supports `--period` (today / 7d / 30d), `--json` and login state management (`status` / `login` / `logout`). (Platform: cross-platform, requires Chrome or Edge and a desktop session; docs: [ai-model-balance](ai-model-balance/SKILL.md))
 
 **Reports and writing**
 
@@ -99,7 +99,7 @@ None yet. After connecting one, add a bullet item with "Connector / Description 
 ## Conventions
 
 - **Source only in the repository**: templates, scripts, references, and examples in `assets/` belong in the repository; generated reports, screenshots, and temporary exports are deliverables. Product directories are ignored by skill-level `.gitignore` files (e.g. `reset-yinxiangbiji-updatedtime/out/`); do not commit them.
-- **No secrets in the repository**: `sync-model-config` places `wordbuddy-models.json` containing `apiKey` in the cloud sync folder, and local backups under `~\.workbuddy\sync\backup\` are also plaintext; make sure your cloud account and sharing settings are trusted, and never commit these files. `ai-model-usage` keeps the platform login state it reuses under the local `~/.ai-model-usage/browser-profile` only — it is never written into the skill folder, and cookie / localStorage contents must not be pasted into the repository or chat.
+- **No secrets in the repository**: `sync-model-config` places `wordbuddy-models.json` containing `apiKey` in the cloud sync folder, and local backups under `~\.workbuddy\sync\backup\` are also plaintext; make sure your cloud account and sharing settings are trusted, and never commit these files. `ai-model-balance` keeps the platform login state it reuses under the local `~/.ai-model-balance/browser-profile` only — it is never written into the skill folder, and cookie / localStorage contents must not be pasted into the repository or chat.
 - **Prefer machine validation**: report deliverables should be **self-contained single-file HTML**; run each skill's validation script before delivery. The commit lint hook only validates commit messages and does not replace content validation.
 - **Archive by same-name overwrite**: when archiving reports to the Library, overwrite the same-name node to avoid version pile-up.
 - **No hardcoded proxy addresses**: `sync-terminal-proxy` maintains startup files, PowerShell 7 profile, `~/.gitconfig`, and `~/.ssh/config` with `# >>> sync-terminal-proxy: <tag> >>>` managed blocks, backing up original files to `%USERPROFILE%\.sync-terminal-proxy\backup\` before changes; Shell / PowerShell read the registry at each startup, while Git and GitHub managed blocks are written at sync time from the current system proxy (re-run sync after switching proxies); VS Code only cleans proxy keys in `terminal.integrated.env.windows` and never modifies a user's explicit `http.proxy` (warns only); manual `http.proxy` in `~/.gitconfig` and `ProxyCommand`/`ProxyJump` applying to `github.com` in `~/.ssh/config` are likewise preserved with a warning only.
@@ -159,7 +159,7 @@ The `version` field in `SKILL.md` frontmatter is the single source of skill vers
 ├── README.md                           # English README
 ├── README_CN.md                        # Chinese README
 ├── SECURITY.md                         # Security policy
-├── ai-model-usage/                     # AI model balance
+├── ai-model-balance/                   # AI model balance
 ├── business-finance-brief/             # Business & finance brief
 ├── git-commitlint/                     # Commit message lint
 ├── junction-skill-repository/          # Link skill repository

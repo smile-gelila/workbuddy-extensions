@@ -6,8 +6,8 @@
  * 技能目录被 Junction 到 ~/.workbuddy/skills 后，仓库里默认没有 node_modules。
  * 查找顺序：
  *   1. 常规 require 解析（技能目录或其上级目录里的 node_modules）
- *   2. 环境变量 AI_MODEL_USAGE_DEPS 指向的目录（含 node_modules/playwright-core）
- *   3. 数据目录下的 deps/node_modules（默认 ~/.ai-model-usage/deps/node_modules）
+ *   2. 环境变量 AI_MODEL_BALANCE_DEPS 指向的目录（含 node_modules/playwright-core）
+ *   3. 数据目录下的 deps/node_modules（默认 ~/.ai-model-balance/deps/node_modules）
  * 都没有时用 npm 安装到第 3 处（只装 playwright-core，不下载浏览器内核）。
  */
 const fs = require('fs');
@@ -19,11 +19,11 @@ const PKG_NAME = 'playwright-core';
 
 /** 与 config.js 保持同一规则，避免循环依赖 */
 function dataDir() {
-  return process.env.AI_MODEL_USAGE_HOME || path.join(os.homedir(), '.ai-model-usage');
+  return process.env.AI_MODEL_BALANCE_HOME || path.join(os.homedir(), '.ai-model-balance');
 }
 
 function depsRoot() {
-  return process.env.AI_MODEL_USAGE_DEPS || path.join(dataDir(), 'deps');
+  return process.env.AI_MODEL_BALANCE_DEPS || path.join(dataDir(), 'deps');
 }
 
 function tryRequireFrom(id, dir) {
@@ -40,9 +40,9 @@ function findInstalled() {
     return { mod: require(PKG_NAME), source: 'local' };
   } catch (e) { /* 继续找 */ }
   // 2) 环境变量指定的依赖目录
-  if (process.env.AI_MODEL_USAGE_DEPS) {
-    const m = tryRequireFrom(PKG_NAME, process.env.AI_MODEL_USAGE_DEPS);
-    if (m) return { mod: m, source: process.env.AI_MODEL_USAGE_DEPS };
+  if (process.env.AI_MODEL_BALANCE_DEPS) {
+    const m = tryRequireFrom(PKG_NAME, process.env.AI_MODEL_BALANCE_DEPS);
+    if (m) return { mod: m, source: process.env.AI_MODEL_BALANCE_DEPS };
   }
   // 3) 数据目录下的 deps
   const m = tryRequireFrom(PKG_NAME, depsRoot());
@@ -61,7 +61,7 @@ function installToDepsRoot() {
   fs.mkdirSync(dest, { recursive: true });
   const pkgFile = path.join(dest, 'package.json');
   if (!fs.existsSync(pkgFile)) {
-    fs.writeFileSync(pkgFile, JSON.stringify({ name: 'ai-model-usage-deps', private: true, description: 'runtime deps for ai-model-usage' }, null, 2) + '\n');
+    fs.writeFileSync(pkgFile, JSON.stringify({ name: 'ai-model-balance-deps', private: true, description: 'runtime deps for ai-model-balance' }, null, 2) + '\n');
   }
   const { cmd, args } = npmCommand();
   const res = spawnSync(cmd, [...args, 'install', '--no-audit', '--no-fund', '--no-save', PKG_NAME], {

@@ -1,30 +1,30 @@
-# ai-model-usage CLI 参考
+# ai-model-balance CLI 参考
 
-本文件是 `ai-model-usage` 的命令行完整参考：调用方式、命令、选项、输出格式、JSON 结构、退出码与故障排查。各平台指标口径与接口见 [providers.md](providers.md)。
+本文件是 `ai-model-balance` 的命令行完整参考：调用方式、命令、选项、输出格式、JSON 结构、退出码与故障排查。各平台指标口径与接口见 [providers.md](providers.md)。
 
 ## 调用方式
 
 脚本位于技能目录的 `scripts/` 下，不依赖全局安装即可运行（首次运行会把唯一依赖 `playwright-core` 自动装到数据目录，见「依赖与浏览器」）：
 
 ```bash
-SKILL_DIR="<本技能目录>"      # 如 ~/.workbuddy/skills/ai-model-usage（或仓库路径）
-node "$SKILL_DIR/scripts/ai-model-usage.js" [命令] [平台...] [选项]
+SKILL_DIR="<本技能目录>"      # 如 ~/.workbuddy/skills/ai-model-balance（或仓库路径）
+node "$SKILL_DIR/scripts/ai-model-balance.js" [命令] [平台...] [选项]
 ```
 
 首次使用前，各平台需要登录一次（打开有头浏览器窗口，需要桌面环境）：
 
 ```bash
-node "$SKILL_DIR/scripts/ai-model-usage.js" login workbuddy
-node "$SKILL_DIR/scripts/ai-model-usage.js" login deepseek
-node "$SKILL_DIR/scripts/ai-model-usage.js" login minimax
+node "$SKILL_DIR/scripts/ai-model-balance.js" login workbuddy
+node "$SKILL_DIR/scripts/ai-model-balance.js" login deepseek
+node "$SKILL_DIR/scripts/ai-model-balance.js" login minimax
 ```
 
-Windows PowerShell 下 `SKILL_DIR` 写成 `$env:USERPROFILE\.workbuddy\skills\ai-model-usage`。若希望直接输入 `ai-model-usage` 命令，在技能目录执行一次 `npm link`（或 `npm install -g .`）。下文示例简写为 `ai-model-usage ...`，实际执行时按 `node "$SKILL_DIR/scripts/ai-model-usage.js" ...` 替换即可。
+Windows PowerShell 下 `SKILL_DIR` 写成 `$env:USERPROFILE\.workbuddy\skills\ai-model-balance`。若希望直接输入 `ai-model-balance` 命令，在技能目录执行一次 `npm link`（或 `npm install -g .`）。下文示例简写为 `ai-model-balance ...`，实际执行时按 `node "$SKILL_DIR/scripts/ai-model-balance.js" ...` 替换即可。
 
 ## 命令
 
 ```
-ai-model-usage [命令] [平台...] [选项]
+ai-model-balance [命令] [平台...] [选项]
 
 命令
   balance [平台...]       查询余额与用量（默认命令，可省略）
@@ -54,7 +54,7 @@ ai-model-usage [命令] [平台...] [选项]
 | `--no-color` | 关闭 ANSI 颜色（输出不是 TTY 或设置了 `NO_COLOR` 时自动关闭） |
 | `-t, --timeout <秒>` | 单个平台等待页面数据的超时，默认 45 秒 |
 | `--login-timeout <秒>` | `login` 等待登录完成的时长，默认 300 秒 |
-| `--browser <路径>` | 指定 Chrome / Edge / Chromium 可执行文件；也可用环境变量 `AI_MODEL_USAGE_BROWSER` |
+| `--browser <路径>` | 指定 Chrome / Edge / Chromium 可执行文件；也可用环境变量 `AI_MODEL_BALANCE_BROWSER` |
 | `-h, --help` / `-v, --version` | 帮助 / 版本号 |
 
 周期口径：`today` = 本地时区今天 00:00 至现在；`7d` = 含今天在内的最近 7 个自然日；`30d` = 含今天在内的最近 30 个自然日；DeepSeek 的 `yesterday` / `thisMonth` / `lastMonth` 同样按本地时区自然日切分。页面每次只带你给的一个周期。
@@ -63,16 +63,16 @@ ai-model-usage [命令] [平台...] [选项]
 
 | 变量 | 默认值 | 作用 |
 | --- | --- | --- |
-| `AI_MODEL_USAGE_HOME` | `~/.ai-model-usage` | 数据目录：`browser-profile/`（浏览器配置目录，保存登录态）与 `deps/`（自动安装的 `playwright-core`） |
-| `AI_MODEL_USAGE_DEPS` | `<数据目录>/deps` | 指定已安装 `playwright-core` 的目录（其下有 `node_modules/playwright-core`） |
-| `AI_MODEL_USAGE_BROWSER` | 空 | 指定浏览器可执行文件，等价于 `--browser` |
+| `AI_MODEL_BALANCE_HOME` | `~/.ai-model-balance` | 数据目录：`browser-profile/`（浏览器配置目录，保存登录态）与 `deps/`（自动安装的 `playwright-core`） |
+| `AI_MODEL_BALANCE_DEPS` | `<数据目录>/deps` | 指定已安装 `playwright-core` 的目录（其下有 `node_modules/playwright-core`） |
+| `AI_MODEL_BALANCE_BROWSER` | 空 | 指定浏览器可执行文件，等价于 `--browser` |
 | `NO_COLOR` | 空 | 设置后关闭彩色输出 |
 
 ## 依赖与浏览器
 
 - 需要 **Node.js 18+** 与本机已安装的 **Microsoft Edge 或 Google Chrome**（Windows 自带 Edge 即可，不下载浏览器内核）。
-- 唯一依赖 `playwright-core`，加载顺序：常规 `require`（含技能目录自带的 `node_modules`）→ `AI_MODEL_USAGE_DEPS` → `<数据目录>/deps/node_modules`。都找不到时自动执行 `npm install --no-save playwright-core` 到 `<数据目录>/deps`（约 14 MB，首次十几秒，之后复用；不写技能目录）。
-- 离线或 npm 不可用时：手动 `npm install --prefix "<数据目录>/deps" playwright-core`，或把已有 `playwright-core` 的目录通过 `AI_MODEL_USAGE_DEPS` 指过去。
+- 唯一依赖 `playwright-core`，加载顺序：常规 `require`（含技能目录自带的 `node_modules`）→ `AI_MODEL_BALANCE_DEPS` → `<数据目录>/deps/node_modules`。都找不到时自动执行 `npm install --no-save playwright-core` 到 `<数据目录>/deps`（约 14 MB，首次十几秒，之后复用；不写技能目录）。
+- 离线或 npm 不可用时：手动 `npm install --prefix "<数据目录>/deps" playwright-core`，或把已有 `playwright-core` 的目录通过 `AI_MODEL_BALANCE_DEPS` 指过去。
 
 ## 输出示例（文本）
 
@@ -112,11 +112,11 @@ MiniMax  可用额度  更新于 2026-12-19 19:30:00
   139.05M Token    98.9%
 ```
 
-未登录时该平台输出（命令前缀随调用方式变化：在技能目录内直接运行为 `node scripts/ai-model-usage.js`，在其它目录或经 `npm link` 运行时为 `node "<技能目录>/scripts/ai-model-usage.js"` 的绝对路径写法）：
+未登录时该平台输出（命令前缀随调用方式变化：在技能目录内直接运行为 `node scripts/ai-model-balance.js`，在其它目录或经 `npm link` 运行时为 `node "<技能目录>/scripts/ai-model-balance.js"` 的绝对路径写法）：
 
 ```
 ✗ DeepSeek 查询失败：未登录或登录状态已过期
-  → 请先登录：ai-model-usage login deepseek
+  → 请先登录：ai-model-balance login deepseek
   → 在浏览器窗口中登录 DeepSeek 开放平台（手机号 / 密码 / 微信扫码），登录成功后会自动检测。
 ```
 
@@ -177,7 +177,7 @@ MiniMax  可用额度  更新于 2026-12-19 19:30:00
 ## 登录态管理
 
 - `login <平台>`：以有头模式打开平台登录页（WorkBuddy 登录页 / DeepSeek 登录页 / MiniMax 控制台），轮询到该平台用量接口可用为止；登录成功后自动打印一次查询结果。窗口关闭或超过 `--login-timeout` 即中止。
-- 登录态保存在 `AI_MODEL_USAGE_HOME/browser-profile` 这个浏览器配置目录（Cookie 与 localStorage），不上传、不写技能目录。
+- 登录态保存在 `AI_MODEL_BALANCE_HOME/browser-profile` 这个浏览器配置目录（Cookie 与 localStorage），不上传、不写技能目录。
 - `status`：逐个平台打开用量页实时探测，输出 `未登录` / `已登录（<平台> 数据正常）` 或失败原因。
 - `logout <平台|all>`：删除该平台域名下的 Cookie，并打开页面清理 localStorage / sessionStorage。
 - 登录态过期（DeepSeek 的 token 失效、MiniMax 会话过期等）时查询判为 `LOGIN_REQUIRED`，重新 `login` 即可。
@@ -189,11 +189,11 @@ MiniMax  可用额度  更新于 2026-12-19 19:30:00
 | 提示「未登录或登录状态已过期」 | 执行 `login <平台>` 重新登录 |
 | `login` 窗口里已登录但终端没反应 | 确认登录后页面已进入平台（WorkBuddy 个人中心 / DeepSeek 用量页 / MiniMax 控制台）；`login` 以用量接口可用为准 |
 | 并发查询时读不到刚登录的登录态 | 配置目录被另一个查询进程占用时，后启动的进程退回临时目录做只读查询（不带登录态）；等前一个查询或登录窗口结束 |
-| 提示「未找到可用的 Chrome / Edge / Chromium 浏览器」 | 安装 Edge 或 Chrome；或用 `--browser` / `AI_MODEL_USAGE_BROWSER` 指定路径；或 `npx playwright install chromium` |
-| 提示「缺少依赖 playwright-core，且自动安装失败」 | 手动安装：`npm install --prefix "<数据目录>/deps" playwright-core`；或设置 `AI_MODEL_USAGE_DEPS` 指向已有 `node_modules/playwright-core` 的目录 |
+| 提示「未找到可用的 Chrome / Edge / Chromium 浏览器」 | 安装 Edge 或 Chrome；或用 `--browser` / `AI_MODEL_BALANCE_BROWSER` 指定路径；或 `npx playwright install chromium` |
+| 提示「缺少依赖 playwright-core，且自动安装失败」 | 手动安装：`npm install --prefix "<数据目录>/deps" playwright-core`；或设置 `AI_MODEL_BALANCE_DEPS` 指向已有 `node_modules/playwright-core` 的目录 |
 | 首次运行较慢 | 首次会把 `playwright-core` 装到 `<数据目录>/deps`，之后复用 |
 | 查询超时 | 网络慢或页面被登录/验证码拦住：加 `-t 90` 重试；先 `login` 一次再查询更稳 |
-| 想确认某平台拿到的原始结构 | `ai-model-usage <平台> --json`；字段映射见 [providers.md](providers.md) |
+| 想确认某平台拿到的原始结构 | `ai-model-balance <平台> --json`；字段映射见 [providers.md](providers.md) |
 
 ## 开发与测试
 
@@ -205,14 +205,14 @@ node --test tests/*.test.js
 目录结构：
 
 ```
-ai-model-usage/
+ai-model-balance/
 ├── SKILL.md
 ├── package.json
 ├── references/
 │   ├── cli-reference.md        # 本文件
 │   └── providers.md            # 三平台指标口径、接口与字段映射
 ├── scripts/
-│   ├── ai-model-usage.js       # 命令行入口（balance/login/logout/status）
+│   ├── ai-model-balance.js       # 命令行入口（balance/login/logout/status）
 │   ├── args.js                 # 参数解析、别名与帮助文本
 │   └── lib/
 │       ├── config.js           # 数据目录、默认值

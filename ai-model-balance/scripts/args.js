@@ -14,11 +14,11 @@ const ALIASES = {
   minimax: 'minimax', mm: 'minimax', 'mini-max': 'minimax',
 };
 
-const HELP = `ai-model-usage ${config.version} — 命令行查询 AI 平台余额与用量
+const HELP = `ai-model-balance ${config.version} — 命令行查询 AI 平台余额与用量
 
 用法（在技能目录内）:
-  node scripts/ai-model-usage.js [命令] [平台...] [选项]
-  （若已执行过 npm link，也可直接用 ai-model-usage [命令] [平台...]）
+  node scripts/ai-model-balance.js [命令] [平台...] [选项]
+  （若已执行过 npm link，也可直接用 ai-model-balance [命令] [平台...]）
 
 命令:
   balance [平台...]       查询余额与用量（默认命令，可省略）
@@ -46,10 +46,10 @@ const HELP = `ai-model-usage ${config.version} — 命令行查询 AI 平台余�
   -v, --version           显示版本号
 
 示例:
-  node scripts/ai-model-usage.js                      查询全部平台
-  node scripts/ai-model-usage.js deepseek --period 7d 查询 DeepSeek 近 7 天用量
-  node scripts/ai-model-usage.js wb mm --json         以 JSON 输出 WorkBuddy 与 MiniMax
-  node scripts/ai-model-usage.js login minimax        登录 MiniMax（首次使用前执行）
+  node scripts/ai-model-balance.js                      查询全部平台
+  node scripts/ai-model-balance.js deepseek --period 7d 查询 DeepSeek 近 7 天用量
+  node scripts/ai-model-balance.js wb mm --json         以 JSON 输出 WorkBuddy 与 MiniMax
+  node scripts/ai-model-balance.js login minimax        登录 MiniMax（首次使用前执行）
 
 登录态保存在 ${config.profileDir}
 `;
@@ -133,7 +133,7 @@ function parseArgs(argv) {
   }
 
   if (opts.command === 'login' && opts.providers.length !== 1) {
-    throw new CliUsageError('login 命令需要且只能指定一个平台，例如：ai-model-usage login deepseek');
+    throw new CliUsageError('login 命令需要且只能指定一个平台，例如：ai-model-balance login deepseek');
   }
   if (opts.command === 'logout' && opts.providers.length === 0) {
     opts.providers = ALL_IDS.slice();
