@@ -7,7 +7,6 @@
 Skill source lives in a single Git repository: on Windows, skills are linked into local skills directories using NTFS directory junctions; on other platforms it automatically falls back to directory symlinks. Together with commit linting and machine validation, this lets "editing skills" and "using skills" share the same files — the repository is the single source of truth, and local skills directories are just its entry points.
 
 - **Compatibility**: WorkBuddy, CodeBuddy, and any AI agent following the SKILLS specification.
-- **Security policy**: [SECURITY.md](SECURITY.md) (vulnerability reporting and sensitive data boundaries).
 - **License**: MIT (see [LICENSE](LICENSE)).
 - **References**: [WorkBuddy User Manual](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market) · [WorkBuddy Open Platform](https://open.workbuddy.cn/docs/skill)
 
@@ -157,7 +156,6 @@ The `version` field in `SKILL.md` frontmatter is the single source of skill vers
 ├── LICENSE
 ├── README.md                           # English README
 ├── README_CN.md                        # Chinese README
-├── SECURITY.md                         # Security policy
 ├── ai-model-usage/                     # AI model usage
 ├── business-finance-brief/             # Business & finance brief
 ├── git-commitlint/                     # Commit message lint

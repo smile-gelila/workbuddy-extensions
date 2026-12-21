@@ -7,7 +7,6 @@
 技能源码集中在一个 Git 仓库里：Windows 上用 NTFS 目录联接（Junction）接入本地 skills 目录，其它平台自动改用目录符号链接；再配合提交规范与机器校验，让「改技能」和「用技能」共用同一份文件——仓库是唯一真相源，本地 skills 目录只是它的入口。
 
 - **兼容性**：WorkBuddy、CodeBuddy，以及任何遵循 SKILLS 规范的 AI 智能体。
-- **安全策略**：[SECURITY.md](SECURITY.md)（漏洞报告方式与敏感数据边界）。
 - **许可**：MIT（见 [LICENSE](LICENSE)）。
 - **参考资料**：[WorkBuddy 使用手册](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market) · [WorkBuddy 开放平台](https://open.workbuddy.cn/docs/skill)
 
@@ -157,7 +156,6 @@
 ├── LICENSE
 ├── README.md                           # 英文说明
 ├── README_CN.md                        # 中文说明
-├── SECURITY.md                         # 安全策略
 ├── ai-model-usage/                     # AI 模型用量
 ├── business-finance-brief/             # 商业财经简报
 ├── git-commitlint/                     # 提交规范校验
