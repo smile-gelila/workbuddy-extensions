@@ -1,0 +1,1 @@
+feat(a(b): subject with an open paren in scope

@@ -1,0 +1,8 @@
+
+# Please enter the commit message for your changes. Lines starting
+# with # will be ignored, and an empty message aborts the commit.
+#
+feat(cli): support the range subcommand
+
+# body follows
+Move history validation into CI; the local hook only acts as a safety net.

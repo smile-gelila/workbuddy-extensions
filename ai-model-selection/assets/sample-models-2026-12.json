@@ -1,0 +1,232 @@
+{
+  "_note": "2026-12 校准快照，仅用于验证脚本与理解口径；制作新报告时必须逐行替换为本期数据，不得直接复用。",
+  "as_of": "2026-12-13",
+  "currency": "CNY",
+  "unit": "per_1m_tokens",
+  "workload": {
+    "input_m": 10,
+    "output_m": 2
+  },
+  "routing": [
+    {
+      "tier": "轻量",
+      "share": 0.8,
+      "models": ["豆包 Seed 2.1 Lite"]
+    },
+    {
+      "tier": "主力",
+      "share": 0.15,
+      "models": ["豆包 Seed 2.1 Pro", "Qwen4-Max", "GLM-5.4"]
+    },
+    {
+      "tier": "攻坚",
+      "share": 0.05,
+      "models": ["Kimi K3.1 Pro"]
+    }
+  ],
+  "long_context_buckets": ["64K–128K", "128K–256K", "256K–512K", "512K–1M"],
+  "reference_scores": [
+    {
+      "name": "Gemini-4-Argon",
+      "vendor": "Google",
+      "score": 73.62,
+      "score_note": "国际参考，不占国内名次",
+      "international": true
+    },
+    {
+      "name": "GPT-6.1-Sol",
+      "vendor": "OpenAI",
+      "score": 71.76,
+      "score_note": "国际参考，不占国内名次",
+      "international": true
+    }
+  ],
+  "models": [
+    {
+      "name": "Qwen4-Max",
+      "vendor": "阿里",
+      "score": 61.61,
+      "score_note": "SuperCLUE 2026-11 通用榜；并列第一",
+      "price_in": 10,
+      "price_out": 30,
+      "context": "1M",
+      "max_out": "—",
+      "params": "2.4T / 71B",
+      "open": "闭源",
+      "release": "2026-11-16",
+      "source_date": "2026-12-03",
+      "color": "#7A4FD6",
+      "long_context": [86.47, 75.62, 45.21, 20.72]
+    },
+    {
+      "name": "Kimi K3.1 Pro",
+      "vendor": "月之暗面",
+      "score": 61.46,
+      "score_note": "SuperCLUE 2026-11 通用榜；并列第一",
+      "price_in": 13,
+      "price_out": 68,
+      "context": "1M",
+      "max_out": "—",
+      "params": "3T 级 / 104B",
+      "open": "开源",
+      "release": "2026-10-24",
+      "source_date": "2026-12-13",
+      "color": "#1A1A1A",
+      "long_context": [26.97, 41.91, 41.07, 24.07]
+    },
+    {
+      "name": "混元 Hy4",
+      "vendor": "腾讯",
+      "score": 61.01,
+      "score_note": "SuperCLUE 2026-11 通用榜；并列第一",
+      "price_in": 6,
+      "price_out": 18,
+      "context": "1M",
+      "max_out": "64K",
+      "params": "770B / 49B",
+      "open": "计划开源",
+      "release": "2026-11-04",
+      "source_date": "2026-12-03",
+      "color": "#1E7BD6",
+      "long_context": [75.58, 33.08, 27.53, 17.11]
+    },
+    {
+      "name": "DeepSeek V4 Pro",
+      "vendor": "深度求索",
+      "score": null,
+      "score_note": "未进入本期通用榜；SWE Verified 80.6（官方）",
+      "price_in": 9,
+      "price_out": 27,
+      "context": "1M",
+      "max_out": "384K",
+      "params": "1.6T / 49B",
+      "open": "开源",
+      "release": "2026-08-13",
+      "source_date": "2026-12-13",
+      "color": "#3355E8"
+    },
+    {
+      "name": "DeepSeek V4.1 Flash",
+      "vendor": "深度求索",
+      "score": 58.95,
+      "score_note": "SuperCLUE 2026-11 通用榜",
+      "price_in": 3,
+      "price_out": 9,
+      "context": "1M",
+      "max_out": "384K",
+      "params": "552B / —",
+      "open": "开源",
+      "release": "2026-10-17",
+      "source_date": "2026-12-13",
+      "color": "#3355E8",
+      "long_context": [62.9, 49.87, 30.45, 13.68]
+    },
+    {
+      "name": "豆包 Seed 2.1 Pro",
+      "vendor": "字节",
+      "score": 42.06,
+      "score_note": "SuperCLUE 2026-11 通用榜",
+      "price_in": 6,
+      "price_out": 30,
+      "context": "1M",
+      "max_out": "256K",
+      "params": "未公开",
+      "open": "闭源",
+      "release": "2026-09-23",
+      "source_date": "2026-12-03",
+      "color": "#0891B2"
+    },
+    {
+      "name": "GLM-5.4",
+      "vendor": "智谱",
+      "score": 50.66,
+      "score_note": "以 GLM-5.3 代填，5.4 未进入该期榜单",
+      "price_in": 8,
+      "price_out": 28,
+      "context": "1M",
+      "max_out": "128K",
+      "params": "~750B / Loop",
+      "open": "计划开源",
+      "release": "2026-11-23",
+      "source_date": "2026-12-02",
+      "color": "#C2410C"
+    },
+    {
+      "name": "MiniMax-M4",
+      "vendor": "MiniMax",
+      "score": null,
+      "score_note": "未进入本期通用榜",
+      "price_in": 5,
+      "price_out": 20,
+      "context": "1M",
+      "max_out": "262K",
+      "params": "2.74T / 66B",
+      "open": "计划开源",
+      "release": "2026-12-03",
+      "source_date": "2026-12-03",
+      "color": "#D6336C"
+    },
+    {
+      "name": "豆包 Seed 2.1 Lite",
+      "vendor": "字节",
+      "score": null,
+      "score_note": "轻量档，不参与旗舰对比",
+      "price_in": 0.8,
+      "price_out": 2.7,
+      "context": "1M",
+      "max_out": "256K",
+      "params": "未公开",
+      "open": "闭源",
+      "release": "2026-09-23",
+      "source_date": "2026-12-03",
+      "color": "#0891B2"
+    },
+    {
+      "name": "GLM-5.3-Flash",
+      "vendor": "智谱",
+      "score": null,
+      "score_note": "轻量档",
+      "price_in": 0.8,
+      "price_out": 2.8,
+      "context": "1M",
+      "max_out": "128K",
+      "params": "未公开",
+      "open": "闭源",
+      "release": "2026-08-01",
+      "source_date": "2026-12-03",
+      "color": "#C2410C"
+    },
+    {
+      "name": "混元 Hy4 flash",
+      "vendor": "腾讯",
+      "score": null,
+      "score_note": "轻量档",
+      "price_in": 0.5,
+      "price_out": 2.0,
+      "context": "未披露",
+      "max_out": "—",
+      "params": "未披露",
+      "open": "—",
+      "release": "2026-11-04",
+      "source_date": "2026-12-03",
+      "color": "#1E7BD6"
+    },
+    {
+      "name": "ERNIE 5.0",
+      "vendor": "百度",
+      "score": null,
+      "score_note": "未进入本期通用榜",
+      "price_in": 6,
+      "price_out": 24,
+      "price_in_display": "6–10",
+      "price_out_display": "24–40",
+      "context": "128K",
+      "max_out": "64K",
+      "params": "未公开",
+      "open": "闭源",
+      "release": "2026-01-22",
+      "source_date": "2026-10-21",
+      "color": "#4B6F8A"
+    }
+  ]
+}

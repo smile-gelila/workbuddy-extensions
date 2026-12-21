@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大模型：能力、价格与场景 · 2026 Q4 选型报告</title>
+<style>
+  :root{
+    --paper:#F6F3EC;
+    --panel:#FFFDF8;
+    --ink:#14161A;
+    --ink2:#3C4047;
+    --muted:#7A7F86;
+    --line:#DED8CB;
+    --line2:#EBE6DA;
+    --red:#B93A2B;
+    --red-soft:#E8C9C2;
+    --gold:#A9853F;
+    --deep:#101216;
+    --qw:#7A4FD6;
+    --km:#1A1A1A;
+    --hy:#1E7BD6;
+    --ds:#3355E8;
+    --glm:#C2410C;
+    --db:#0891B2;
+    --mm:#D6336C;
+    --ernie:#4B6F8A;
+    --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",Georgia,serif;
+    --sans:"Inter","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
+    --mono:"SFMono-Regular","JetBrains Mono",Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:16px;
+    line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  ::selection{background:var(--red);color:#fff}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 36px}
+
+  /* ---------- nav ---------- */
+  .progress{position:fixed;top:0;left:0;height:2px;width:0;background:var(--red);z-index:100}
+  .nav{
+    position:fixed;top:0;left:0;right:0;z-index:90;
+    background:rgba(246,243,236,.88);
+    backdrop-filter:saturate(160%) blur(12px);
+    border-bottom:1px solid rgba(222,216,203,.7);
+    transform:translateY(-100%);
+    transition:transform .35s ease;
+  }
+  .nav.show{transform:translateY(0)}
+  .nav-inner{max-width:1120px;margin:0 auto;padding:13px 36px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+  .brand{font-family:var(--serif);font-size:15px;letter-spacing:.04em;white-space:nowrap}
+  .brand b{color:var(--red);font-weight:600}
+  .nav-links{display:flex;gap:20px;font-size:12.5px;color:var(--muted)}
+  .nav-links a:hover{color:var(--ink)}
+  @media(max-width:860px){.nav-links{display:none}}
+
+  /* ---------- cover ---------- */
+  .cover{
+    background:var(--deep);color:#F3EFE5;position:relative;overflow:hidden;
+    min-height:min(100vh, 940px);display:flex;flex-direction:column;
+  }
+  .cover-art{position:absolute;inset:0;pointer-events:none}
+  .cover-art svg{width:100%;height:100%;display:block}
+  .cover-inner{
+    position:relative;z-index:2;max-width:1120px;margin:0 auto;
+    padding:88px 36px 56px;display:flex;flex-direction:column;flex:1;
+  }
+  .cover-top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;
+    font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(243,239,229,.55)}
+  .cover-top .dotline{display:flex;align-items:center;gap:10px}
+  .cover-top .dot{width:6px;height:6px;background:var(--red);border-radius:50%;display:inline-block}
+  .cover-main{margin-top:auto;padding-top:80px;max-width:820px}
+  .kicker{font-size:12px;letter-spacing:.22em;color:#D8A79D;text-transform:uppercase;margin-bottom:26px}
+  .cover h1{
+    font-family:var(--serif);font-weight:600;
+    font-size:clamp(46px,7.4vw,84px);line-height:1.08;letter-spacing:-.01em;
+  }
+  .cover h1 .accent{color:#E0684F}
+  .cover-sub{
+    margin-top:26px;font-size:clamp(15px,1.7vw,18px);line-height:1.9;
+    color:rgba(243,239,229,.72);max-width:600px;
+  }
+  .cover-meta{
+    margin-top:34px;display:flex;flex-wrap:wrap;gap:10px 26px;
+    font-size:12px;color:rgba(243,239,229,.5);letter-spacing:.04em;
+  }
+  .cover-stats{
+    position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);
+    border-top:1px solid rgba(243,239,229,.16);
+  }
+  .cover-stats div{padding:26px 26px 34px;border-right:1px solid rgba(243,239,229,.1)}
+  .cover-stats div:last-child{border-right:none}
+  .cover-stats .num{font-family:var(--serif);font-size:clamp(26px,3.2vw,38px);line-height:1.1;color:#F3EFE5}
+  .cover-stats .num em{font-style:normal;font-size:.55em;color:#D8A79D;margin-left:2px}
+  .cover-stats .lab{margin-top:8px;font-size:11.5px;color:rgba(243,239,229,.5);letter-spacing:.05em}
+  @media(max-width:760px){
+    .cover-stats{grid-template-columns:repeat(2,1fr)}
+    .cover-stats div:nth-child(2){border-right:none}
+    .cover-stats div{border-bottom:1px solid rgba(243,239,229,.1)}
+    .cover-inner{padding:56px 24px 32px}
+  }
+
+  /* ---------- section ---------- */
+  .section{padding:96px 0;border-bottom:1px solid var(--line2)}
+  .section:last-of-type{border-bottom:none}
+  .sec-head{display:flex;gap:28px;align-items:flex-start;margin-bottom:44px}
+  .sec-num{
+    font-family:var(--serif);font-size:64px;line-height:.9;color:rgba(20,22,26,.09);
+    min-width:74px;letter-spacing:-.03em;
+  }
+  .eyebrow{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--red);margin-bottom:12px}
+  h2{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.4vw,38px);line-height:1.28;letter-spacing:-.01em}
+  .lede{margin-top:16px;font-size:16.5px;color:var(--ink2);max-width:780px}
+  .lede b{color:var(--ink);font-weight:600}
+  @media(max-width:760px){
+    .section{padding:64px 0}
+    .sec-head{gap:14px;margin-bottom:32px}
+    .sec-num{font-size:42px;min-width:48px}
+  }
+
+  /* ---------- summary ---------- */
+  .oneliner{
+    background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--red);
+    padding:28px 30px;margin-bottom:44px;
+  }
+  .oneliner p{font-family:var(--serif);font-size:clamp(18px,2.2vw,23px);line-height:1.7}
+  .oneliner span{color:var(--muted);font-size:12px;letter-spacing:.14em;text-transform:uppercase;display:block;margin-bottom:10px;font-family:var(--sans)}
+  .judgments{display:flex;flex-direction:column}
+  .judgment{display:grid;grid-template-columns:76px 1fr;gap:22px;padding:26px 0;border-top:1px solid var(--line)}
+  .judgment:last-child{border-bottom:1px solid var(--line)}
+  .j-num{font-family:var(--serif);font-size:30px;color:var(--red);line-height:1.2}
+  .judgment h3{font-size:16.5px;font-weight:600;margin-bottom:7px;letter-spacing:.01em}
+  .judgment p{font-size:14.5px;color:var(--ink2);line-height:1.85}
+  .judgment p b{color:var(--ink);font-weight:600}
+  @media(max-width:640px){.judgment{grid-template-columns:46px 1fr;gap:12px}}
+
+  /* ---------- cards ---------- */
+  .card{background:var(--panel);border:1px solid var(--line);padding:30px}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  @media(max-width:860px){.grid-2,.grid-3{grid-template-columns:1fr}}
+
+  .chart-card{background:var(--panel);border:1px solid var(--line);padding:26px 26px 20px;margin-top:8px}
+  .chart-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+  .chart-title{font-size:14px;font-weight:600;letter-spacing:.02em}
+  .chart-unit{font-size:11.5px;color:var(--muted)}
+  .chart-card svg{width:100%;height:auto;display:block;margin-top:10px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:11.5px;color:var(--ink2);margin:10px 0 2px}
+  .legend i{width:10px;height:10px;display:inline-block;margin-right:6px;vertical-align:-1px;border-radius:1px}
+  .chart-note{font-size:12px;color:var(--muted);line-height:1.8;border-top:1px dashed var(--line);margin-top:14px;padding-top:12px}
+  .chart-note b{color:var(--ink2);font-weight:600}
+
+  /* ---------- table ---------- */
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);background:var(--panel);-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:940px}
+  thead th{
+    text-align:left;font-weight:600;font-size:11.5px;letter-spacing:.06em;color:var(--muted);
+    padding:15px 14px;border-bottom:1px solid var(--line);background:#FAF7F0;white-space:nowrap;
+  }
+  tbody td{padding:15px 14px;border-bottom:1px solid var(--line2);vertical-align:middle;line-height:1.55}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#FBF8F1}
+  td.mono,th.mono{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+  .mname{font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:8px}
+  .mname i{width:7px;height:7px;border-radius:50%;flex:none;display:inline-block}
+  .sub{display:block;font-size:11px;color:var(--muted);font-weight:400;margin-top:2px;white-space:nowrap}
+  .tag{display:inline-block;font-size:10.5px;padding:2px 7px;border:1px solid var(--line);border-radius:2px;color:var(--ink2);white-space:nowrap}
+  .tag.open{border-color:#A9C7B4;color:#2F6B4A;background:#F0F7F2}
+  .tag.plan{border-color:#D9C79A;color:#7A5F1E;background:#FBF6E8}
+  .tag.closed{border-color:#DCD5C7;color:#7A7F86}
+  .num-cell{font-family:var(--mono);font-size:12.5px;text-align:right;white-space:nowrap}
+
+  /* ---------- insight tiles ---------- */
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:26px}
+  .tile{background:var(--panel);padding:22px 20px}
+  .tile .k{font-family:var(--serif);font-size:26px;line-height:1.2;color:var(--red)}
+  .tile .t{font-size:12.5px;font-weight:600;margin-top:8px}
+  .tile .d{font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:4px}
+  @media(max-width:860px){.tiles{grid-template-columns:1fr 1fr}}
+
+  /* ---------- matrix ---------- */
+  .dots{display:flex;gap:5px}
+  .dots span{width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:11px}
+  .d3{color:var(--red)}
+  .d2{color:#A9853F}
+  .d1{color:#C6C0B2}
+  .matrix-legend{font-size:11.5px;color:var(--muted);margin-top:10px;display:flex;gap:18px;flex-wrap:wrap}
+  .matrix-legend b{color:var(--red);font-weight:400}
+  .matrix-legend i{color:#A9853F;font-style:normal}
+  .matrix-legend em{color:#C6C0B2;font-style:normal}
+
+  /* ---------- scenarios ---------- */
+  .scenario-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .scenario{background:var(--panel);border:1px solid var(--line);padding:24px 24px 20px;position:relative;transition:transform .25s ease,box-shadow .25s ease}
+  .scenario:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(20,22,26,.06)}
+  .sc-top{display:flex;align-items:center;gap:12px;margin-bottom:13px}
+  .sc-icon{width:34px;height:34px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink2);flex:none}
+  .sc-icon svg{width:18px;height:18px}
+  .scenario h4{font-size:14.5px;font-weight:600;letter-spacing:.01em}
+  .sc-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+  .pick-label{font-size:10px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+  .chip{font-size:12px;font-weight:600;padding:3px 9px;border:1px solid;white-space:nowrap}
+  .scenario p{font-size:13px;color:var(--ink2);line-height:1.8}
+  .sc-alt{font-size:11.5px;color:var(--muted);margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+  @media(max-width:760px){.scenario-grid{grid-template-columns:1fr}}
+
+  @media(max-width:640px){
+    .chart-card{overflow-x:auto}
+    .chart-card svg{min-width:720px}
+    .chart-card .chart-note{min-width:0}
+    .chart-card::after{
+      content:"← 左右滑动查看完整图表 →";
+      display:block;font-size:10px;color:var(--muted);letter-spacing:.08em;
+      text-align:center;padding-top:6px;opacity:.8;
+    }
+  }
+
+  /* ---------- route ---------- */
+  .route{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:30px}
+  .route-card{background:var(--panel);border:1px solid var(--line);padding:24px 22px;position:relative;overflow:hidden}
+  .route-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--line)}
+  .route-card.l1::before{background:#B9C7A8}
+  .route-card.l2::before{background:#C9A46A}
+  .route-card.l3::before{background:var(--red)}
+  .route-card .tier{font-size:10.5px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+  .route-card h4{font-family:var(--serif);font-size:21px;margin:6px 0 2px}
+  .route-card .share{font-family:var(--serif);font-size:31px;color:var(--ink);line-height:1.2}
+  .route-card .share small{font-size:12px;font-family:var(--sans);color:var(--muted);margin-left:4px}
+  .route-card .range{font-size:11.5px;color:var(--muted);margin:2px 0 14px}
+  .route-card ul{list-style:none;font-size:12.5px;line-height:1.9;color:var(--ink2);border-top:1px solid var(--line2);padding-top:12px}
+  .route-card li{display:flex;gap:7px}
+  .route-card li::before{content:"—";color:var(--muted)}
+  @media(max-width:860px){.route{grid-template-columns:1fr}}
+
+  /* ---------- vendor ---------- */
+  .vendor-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+  .vendor{border-top:2px solid var(--ink);padding-top:18px}
+  .vendor:nth-child(1){border-top-color:var(--red)}
+  .vendor:nth-child(2){border-top-color:var(--gold)}
+  .vendor:nth-child(3){border-top-color:var(--hy)}
+  .vendor h4{font-family:var(--serif);font-size:19px;margin-bottom:10px}
+  .vendor p{font-size:13px;color:var(--ink2);line-height:1.9}
+  .vchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+  .vchip{font-size:11px;padding:2px 8px;border:1px solid var(--line);color:var(--ink2)}
+  .vendor .note{font-size:11.5px;color:var(--muted);margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+  @media(max-width:860px){.vendor-grid{grid-template-columns:1fr}}
+
+  /* ---------- playbook ---------- */
+  .plays{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line)}
+  .play{background:var(--panel);padding:26px 26px 24px}
+  .play .pn{font-family:var(--mono);font-size:11px;color:var(--red);letter-spacing:.1em}
+  .play h4{font-size:15px;font-weight:600;margin:7px 0 8px}
+  .play p{font-size:13px;color:var(--ink2);line-height:1.85}
+  .play code{font-family:var(--mono);font-size:12px;background:#F2EDE2;padding:1px 5px}
+  @media(max-width:760px){.plays{grid-template-columns:1fr}}
+
+  .callout{background:#F1EDE3;border:1px solid var(--line);padding:24px 26px;margin-top:26px}
+  .callout .ct{font-size:11px;letter-spacing:.16em;color:var(--red);text-transform:uppercase;margin-bottom:8px}
+  .callout p{font-size:13.5px;line-height:1.9;color:var(--ink2)}
+
+  /* ---------- timeline ---------- */
+  .timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:34px 26px;margin-top:8px}
+  .tl{border-top:1px solid var(--line);padding:24px 0 0;position:relative}
+  .tl::before{content:"";position:absolute;top:-4px;left:0;width:7px;height:7px;background:var(--red);border-radius:50%}
+  .tl .date{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.04em}
+  .tl h4{font-size:13.5px;font-weight:600;margin:7px 0 6px;line-height:1.45}
+  .tl p{font-size:11.5px;color:var(--muted);line-height:1.7}
+  @media(max-width:860px){.timeline{grid-template-columns:1fr 1fr}}
+  @media(max-width:520px){.timeline{grid-template-columns:1fr}}
+
+  /* ---------- sources ---------- */
+  .src-list{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
+  .src{display:grid;grid-template-columns:26px 1fr;gap:8px;padding:11px 0;border-bottom:1px solid var(--line2);font-size:12.5px;color:var(--ink2);line-height:1.7}
+  .src:last-child{border-bottom:none}
+  .src .n{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .src b{font-weight:600;color:var(--ink)}
+  .src a:hover b{color:var(--red)}
+  .src span{color:var(--muted)}
+  @media(max-width:760px){.src-list{grid-template-columns:1fr}}
+
+  .method{margin-top:34px;background:var(--panel);border:1px solid var(--line);padding:26px 28px}
+  .method h4{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+  .method p{font-size:12.5px;color:var(--ink2);line-height:1.9;margin-bottom:8px}
+  .method p:last-child{margin-bottom:0}
+
+  footer{background:var(--deep);color:rgba(243,239,229,.62);padding:46px 0;font-size:11.5px;line-height:1.9}
+  footer .fw{max-width:1120px;margin:0 auto;padding:0 36px;display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer b{color:#F3EFE5;font-family:var(--serif);font-weight:500;letter-spacing:.04em}
+
+  .reveal{opacity:1}
+  .js .reveal{opacity:0;transform:translateY(14px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    .js .reveal{opacity:1;transform:none;transition:none}
+    .scenario{transition:none}
+  }
+  @media print{
+    .nav,.progress{display:none}
+    .cover{min-height:auto}
+    .section{page-break-inside:avoid;padding:48px 0}
+    .scenario,.chart-card,.card{page-break-inside:avoid}
+    body{background:#fff}
+  }
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+
+<div style="background:#B93A2B;color:#fff;padding:10px 18px;text-align:center;font-size:13px;line-height:1.6;position:relative;z-index:20"><b>示例范本提醒：</b>本页所有数字均为 2026 Q4 冻结的演示值，仅用于展示结构与排版，不得直接用于采购、预算或复算；实际报告须用当期 <code>compute_metrics.py</code> 结果替换。</div>
+
+<nav class="nav" id="nav">
+  <div class="nav-inner">
+    <div class="brand">大模型观察 <b>/</b> Q4 2026</div>
+    <div class="nav-links">
+      <a href="#summary">摘要</a>
+      <a href="#capability">能力</a>
+      <a href="#price">价格</a>
+      <a href="#scenario">场景</a>
+      <a href="#vendor">厂商</a>
+      <a href="#playbook">采购</a>
+      <a href="#sources">来源</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ================= COVER ================= -->
+<header class="cover">
+  <div class="cover-art" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <radialGradient id="glow" cx="78%" cy="32%" r="55%">
+          <stop offset="0%" stop-color="#3A211C" stop-opacity=".85"/>
+          <stop offset="100%" stop-color="#101216" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#E0684F" stop-opacity=".9"/>
+          <stop offset="100%" stop-color="#E0684F" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <rect width="1440" height="900" fill="#101216"/>
+      <rect width="1440" height="900" fill="url(#glow)"/>
+      <g stroke="#F3EFE5" stroke-opacity=".07" fill="none">
+        <circle cx="1130" cy="300" r="150"/>
+        <circle cx="1130" cy="300" r="250"/>
+        <circle cx="1130" cy="300" r="350"/>
+        <circle cx="1130" cy="300" r="450"/>
+      </g>
+      <path d="M1130 300 L1280 300" stroke="#E0684F" stroke-opacity=".55" stroke-width="1"/>
+      <path d="M1130 300 L1186 208" stroke="#F3EFE5" stroke-opacity=".18" stroke-width="1"/>
+      <circle cx="1130" cy="300" r="4" fill="#E0684F"/>
+      <g fill="#F3EFE5" fill-opacity=".13">
+        <rect x="920" y="400" width="5" height="5"/><rect x="940" y="400" width="5" height="5"/><rect x="960" y="400" width="5" height="5"/><rect x="980" y="400" width="5" height="5"/><rect x="1000" y="400" width="5" height="5"/><rect x="1020" y="400" width="5" height="5"/><rect x="1040" y="400" width="5" height="5"/><rect x="1060" y="400" width="5" height="5"/><rect x="1080" y="400" width="5" height="5"/><rect x="1100" y="400" width="5" height="5"/><rect x="1120" y="400" width="5" height="5"/><rect x="1140" y="400" width="5" height="5"/>
+        <rect x="920" y="420" width="5" height="5"/><rect x="940" y="420" width="5" height="5"/><rect x="960" y="420" width="5" height="5"/><rect x="980" y="420" width="5" height="5"/><rect x="1000" y="420" width="5" height="5"/><rect x="1020" y="420" width="5" height="5"/><rect x="1040" y="420" width="5" height="5"/><rect x="1060" y="420" width="5" height="5"/><rect x="1080" y="420" width="5" height="5"/><rect x="1100" y="420" width="5" height="5"/><rect x="1120" y="420" width="5" height="5"/><rect x="1140" y="420" width="5" height="5"/>
+        <rect x="920" y="440" width="5" height="5"/><rect x="940" y="440" width="5" height="5"/><rect x="960" y="440" width="5" height="5"/><rect x="980" y="440" width="5" height="5"/><rect x="1000" y="440" width="5" height="5"/><rect x="1020" y="440" width="5" height="5"/><rect x="1040" y="440" width="5" height="5"/><rect x="1060" y="440" width="5" height="5"/><rect x="1080" y="440" width="5" height="5"/><rect x="1100" y="440" width="5" height="5"/><rect x="1120" y="440" width="5" height="5"/><rect x="1140" y="440" width="5" height="5"/>
+      </g>
+      <g fill="url(#fade)">
+        <rect x="1000" y="500" width="300" height="3"/>
+        <rect x="1060" y="514" width="240" height="3" opacity=".7"/>
+        <rect x="1120" y="528" width="180" height="3" opacity=".45"/>
+        <rect x="1180" y="542" width="120" height="3" opacity=".25"/>
+      </g>
+      <rect x="0" y="0" width="1440" height="900" fill="none" stroke="#F3EFE5" stroke-opacity=".06"/>
+    </svg>
+  </div>
+
+  <div class="cover-inner">
+    <div class="cover-top">
+      <div class="dotline"><span class="dot"></span><span>CHINA LLM LANDSCAPE · Q4 2026</span></div>
+      <div>研究简报 / 2026.12.13</div>
+    </div>
+
+    <div class="cover-main">
+      <div class="kicker">AI 模型选型报告</div>
+      <h1>大模型<br><span class="accent">能力、价格与场景</span></h1>
+      <p class="cover-sub">
+        8 家主流厂商、12 款在售主力模型。基于近三个月的公开评测与官网价格，
+        回答一个更实际的问题：同一笔预算，模型该怎么配。
+      </p>
+      <div class="cover-meta">
+        <span>数据截至 2026-12-13</span>
+        <span>价格口径：国内官网人民币刊例价</span>
+        <span>能力口径：SuperCLUE 2026-11</span>
+      </div>
+    </div>
+
+    <div class="cover-stats" style="margin-top:56px">
+      <div>
+        <div class="num">12<em>款</em></div>
+        <div class="lab">在售主力模型</div>
+      </div>
+      <div>
+        <div class="num">61.61</div>
+        <div class="lab">国内最高总分（11 月榜）</div>
+      </div>
+      <div>
+        <div class="num">26<em>×</em></div>
+        <div class="lab">输入单价最大差距</div>
+      </div>
+      <div>
+        <div class="num">83.2<em>%</em></div>
+        <div class="lab">三层路由可省成本</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ================= 01 SUMMARY ================= -->
+<section class="section" id="summary">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01</div>
+      <div>
+        <div class="eyebrow">Executive Summary</div>
+        <h2>换代已经完成，选型才刚开始</h2>
+        <p class="lede">
+          过去三个月，国产大模型集体完成了一次换代。能力榜前三名的分差只有 0.6 分，
+          但前三名输入价相差 2.2 倍、输出价相差 3.8 倍；1M 上下文成为旗舰标配，可在 1M 长度上真正可用的检索能力，
+          1M 桶最高分只有 24.07 分。问题已经从「谁最强」变成「哪一档、用在哪个环节」。
+        </p>
+      </div>
+    </div>
+
+    <div class="oneliner reveal">
+      <span>One-line conclusion</span>
+      <p>能力差距已经小于 1 分，真正的差距在价格结构、长上下文工程和生态绑定。选一个「全能冠军」不如设计一条「分层路由」。</p>
+    </div>
+
+    <div class="judgments">
+      <div class="judgment reveal">
+        <div class="j-num">01</div>
+        <div>
+          <h3>能力：三家并列，但离国际头部还有一代</h3>
+          <p>11 月 SuperCLUE 通用榜上，<b>Qwen4-Max 61.61</b>、<b>Kimi K3.1 Pro 61.46</b>、<b>Hy4 61.01</b> 按「1 分内并列」规则同处第一梯队。作为参照，Gemini-4-Argon 为 73.62、GPT-6.1-Sol 为 71.76——差距约 12 分，大致是一代模型的距离。</p>
+        </div>
+      </div>
+      <div class="judgment reveal">
+        <div class="j-num">02</div>
+        <div>
+          <h3>价格：单价差 26 倍，同一负载月账单差近 30 倍</h3>
+          <p>最低输入价 <b>¥0.5</b>（Hy4 flash）与最高 <b>¥13</b>（Kimi K3.1 Pro）相差 26 倍。按每月 1,000 万输入 + 200 万输出计算，月成本从 <b>¥9</b> 到 <b>¥266</b>，几乎覆盖了一个小型团队的月度工具预算。</p>
+        </div>
+      </div>
+      <div class="judgment reveal">
+        <div class="j-num">03</div>
+        <div>
+          <h3>成本：真正决定账单的是输出价与 token 效率</h3>
+          <p>主流模型的输出价是输入价的约 3–5.3 倍（Kimi 5.2 倍）。阿里称，Qwen4-Max 把单任务平均 token 用量从 289K 压到 151K，官方测算单任务成本下降 <b>58%</b>——这比每百万 token 便宜 1 元更有意义。</p>
+        </div>
+      </div>
+      <div class="judgment reveal">
+        <div class="j-num">04</div>
+        <div>
+          <h3>长上下文：能装下，不等于能找到</h3>
+          <p>1M 上下文已是旗舰标配，但长上下文检索在 512K–1M 区间集体失速：最高仅 <b>24.07</b>（Kimi），Qwen4-Max 为 20.72，DeepSeek 为 13.68。长度涨 8 倍，可用性掉 3–4 倍。</p>
+        </div>
+      </div>
+      <div class="judgment reveal">
+        <div class="j-num">05</div>
+        <div>
+          <h3>选型：从「买一个模型」到「设计一条路由」</h3>
+          <p>轻量档承担 80% 流量、主力档 15%、攻坚档 5%，混合成本约 <b>¥44.8</b>／同负载，比全部使用旗舰低 <b>83.2%</b>。模型路由正在成为和缓存、批处理同等重要的成本工程。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 02 CAPABILITY ================= -->
+<section class="section" id="capability">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02</div>
+      <div>
+        <div class="eyebrow">Capability</div>
+        <h2>能力：三家并列，各有偏科</h2>
+        <p class="lede">
+          11 月 SuperCLUE 通用榜覆盖五个维度、二十余款国内外模型。国内有分数模型总分集中在 42–62 分，
+          第四名与第五名之间有 8 分断层。分差 1 分内视为并列，于是有了三个「第一名」。
+        </p>
+      </div>
+    </div>
+
+    <div class="chart-card reveal">
+      <div class="chart-head">
+        <div class="chart-title">中文通用能力总榜 · 2026 年 11 月</div>
+        <div class="chart-unit">总分 / 100</div>
+      </div>
+      <div class="legend">
+        <span><i style="background:#7A4FD6"></i>国产第一梯队</span>
+        <span><i style="background:linear-gradient(90deg,#3355E8 0 25%,#C2410C 25% 50%,#0891B2 50% 75%,#6B7280 75% 100%)"></i>其他国产模型</span>
+        <span><i style="background:#C9C3B6"></i>国际参考（不占国内名次）</span>
+      </div>
+      <svg viewBox="0 0 900 520" role="img" class="data-chart" aria-label="SuperCLUE 2026年11月中文通用能力总榜条形图">
+        <g stroke="#E7E2D6" stroke-width="1">
+          <line x1="215" y1="64" x2="215" y2="460"/>
+          <line x1="361" y1="64" x2="361" y2="460"/>
+          <line x1="508" y1="64" x2="508" y2="460"/>
+          <line x1="654" y1="64" x2="654" y2="460"/>
+          <line x1="800" y1="64" x2="800" y2="460"/>
+        </g>
+        <!-- -->
+
+        <!-- Gemini -->
+        <text x="200" y="94" font-size="12.5" fill="#7A7F86" text-anchor="end" font-family="sans-serif">Gemini-4-Argon</text>
+        <rect x="215" y="78" width="538" height="22" fill="#C9C3B6" rx="1"/>
+        <text x="761" y="94" font-size="11.5" fill="#7A7F86" font-family="monospace">73.62</text>
+        <!-- GPT -->
+        <text x="200" y="138" font-size="12.5" fill="#7A7F86" text-anchor="end" font-family="sans-serif">GPT-6.1-Sol</text>
+        <rect x="215" y="122" width="525" height="22" fill="#C9C3B6" rx="1"/>
+        <text x="748" y="138" font-size="11.5" fill="#7A7F86" font-family="monospace">71.76</text>
+        <!-- Qwen -->
+        <text x="200" y="182" font-size="12.5" fill="#14161A" text-anchor="end" font-weight="600" font-family="sans-serif">Qwen4-Max</text>
+        <rect x="215" y="166" width="451" height="22" fill="#7A4FD6" rx="1"/>
+        <text x="674" y="182" font-size="11.5" fill="#14161A" font-family="monospace">61.61</text>
+        <!-- Kimi -->
+        <text x="200" y="226" font-size="12.5" fill="#14161A" text-anchor="end" font-weight="600" font-family="sans-serif">Kimi K3.1 Pro</text>
+        <rect x="215" y="210" width="449" height="22" fill="#1A1A1A" rx="1"/>
+        <text x="672" y="226" font-size="11.5" fill="#14161A" font-family="monospace">61.46</text>
+        <!-- Hy4 -->
+        <text x="200" y="270" font-size="12.5" fill="#14161A" text-anchor="end" font-weight="600" font-family="sans-serif">混元 Hy4</text>
+        <rect x="215" y="254" width="446" height="22" fill="#1E7BD6" rx="1"/>
+        <text x="669" y="270" font-size="11.5" fill="#14161A" font-family="monospace">61.01</text>
+        <!-- DS -->
+        <text x="200" y="314" font-size="12.5" fill="#14161A" text-anchor="end" font-family="sans-serif">DeepSeek V4.1 Flash</text>
+        <rect x="215" y="298" width="431" height="22" fill="#3355E8" rx="1"/>
+        <text x="654" y="314" font-size="11.5" fill="#14161A" font-family="monospace">58.95</text>
+        <!-- GLM -->
+        <text x="200" y="358" font-size="12.5" fill="#14161A" text-anchor="end" font-family="sans-serif">GLM-5.4</text>
+        <rect x="215" y="342" width="370" height="22" fill="#C2410C" rx="1"/>
+        <text x="593" y="358" font-size="11.5" fill="#14161A" font-family="monospace">50.66</text>
+        <!-- Doubao -->
+        <text x="200" y="402" font-size="12.5" fill="#14161A" text-anchor="end" font-family="sans-serif">豆包 Seed 2.1 Pro</text>
+        <rect x="215" y="386" width="308" height="22" fill="#0891B2" rx="1"/>
+        <text x="531" y="402" font-size="11.5" fill="#14161A" font-family="monospace">42.06</text>
+        <line x1="215" y1="460" x2="800" y2="460" stroke="#B9B2A4"/>
+        <g font-size="10.5" fill="#9A9E9F" font-family="monospace" text-anchor="middle">
+          <text x="215" y="480">0</text>
+          <text x="361" y="480">20</text>
+          <text x="508" y="480">40</text>
+          <text x="654" y="480">60</text>
+          <text x="800" y="480">80</text>
+        </g>
+      </svg>
+      <div class="chart-note">
+        <b>读法：</b>分差 1 分内按榜单规则视为并列，Qwen4-Max、Kimi K3.1 Pro、Hy4 因此并列国内第一。
+        GLM-5.4 于 11 月 23 日发布，未进入该期榜单，表中 50.66 分以其前代 GLM-5.3 代填。
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:34px;align-items:start">
+      <div class="reveal">
+        <h3 style="font-family:var(--serif);font-size:22px;margin-bottom:12px">长上下文是最大的卖点，也是最大的水分</h3>
+        <p style="font-size:14px;color:var(--ink2);line-height:1.95">
+          Qwen、Hy4、DeepSeek 在 64K–128K 区间还能拿到 63–86 分，Kimi 则在中段更稳；到了 512K–1M，
+          四款模型集体跌到 14–24 分；除 Kimi 外，其余三款只剩峰值的三到四分之一。这意味着「把整份年报塞进去问一个问题」
+          仍然可用，但「在百万 token 里做多跳检索」并不可靠。长上下文能力需要按长度分档验收，而不是看标称窗口。
+        </p>
+      </div>
+      <div class="callout reveal" style="margin-top:0">
+        <div class="ct">实践含义</div>
+        <p>超过 256K 的任务，优先做分段摘要 + 检索，而不是单次全量投喂。既更准，也更便宜——1M 输入的单价通常按更高档位计费。</p>
+      </div>
+    </div>
+
+    <div class="chart-card reveal" style="margin-top:28px">
+        <div class="chart-head">
+          <div class="chart-title">检索得分随上下文长度的衰减</div>
+          <div class="chart-unit">分 / 100</div>
+        </div>
+        <div class="legend">
+          <span><i style="background:#7A4FD6"></i>Qwen4-Max</span>
+          <span><i style="background:#1E7BD6"></i>混元 Hy4</span>
+          <span><i style="background:#1A1A1A"></i>Kimi K3.1 Pro</span>
+          <span><i style="background:#3355E8"></i>DeepSeek V4.1 Flash（虚线）</span>
+        </div>
+        <svg viewBox="0 0 900 360" role="img" class="data-chart" aria-label="长上下文多轮检索得分随长度变化折线图">
+          <g stroke="#E7E2D6" stroke-width="1">
+            <line x1="70" y1="60" x2="780" y2="60"/>
+            <line x1="70" y1="120" x2="780" y2="120"/>
+            <line x1="70" y1="180" x2="780" y2="180"/>
+            <line x1="70" y1="240" x2="780" y2="240"/>
+          </g>
+          <line x1="70" y1="300" x2="780" y2="300" stroke="#B9B2A4"/>
+          <g font-size="10.5" fill="#9A9E9F" font-family="monospace" text-anchor="end">
+            <text x="56" y="304">0</text>
+            <text x="56" y="244">25</text>
+            <text x="56" y="184">50</text>
+            <text x="56" y="124">75</text>
+            <text x="56" y="64">100</text>
+          </g>
+          <!-- Qwen -->
+          <polyline points="70,92.5 306.7,118.5 543.3,191.5 780,250.3" fill="none" stroke="#7A4FD6" stroke-width="2.5"/>
+          <g fill="#7A4FD6">
+            <circle cx="70" cy="92.5" r="4.2"/><circle cx="306.7" cy="118.5" r="4.2"/><circle cx="543.3" cy="191.5" r="4.2"/><circle cx="780" cy="250.3" r="4.2"/>
+          </g>
+          <!-- Hy4 -->
+          <polyline points="70,118.6 306.7,220.6 543.3,233.9 780,258.9" fill="none" stroke="#1E7BD6" stroke-width="2.5"/>
+          <g fill="#1E7BD6">
+            <circle cx="70" cy="118.6" r="4.2"/><circle cx="306.7" cy="220.6" r="4.2"/><circle cx="543.3" cy="233.9" r="4.2"/><circle cx="780" cy="258.9" r="4.2"/>
+          </g>
+          <!-- Kimi -->
+          <polyline points="70,235.3 306.7,199.4 543.3,201.4 780,242.2" fill="none" stroke="#1A1A1A" stroke-width="2.5"/>
+          <g fill="#1A1A1A">
+            <circle cx="70" cy="235.3" r="4.2"/><circle cx="306.7" cy="199.4" r="4.2"/><circle cx="543.3" cy="201.4" r="4.2"/><circle cx="780" cy="242.2" r="4.2"/>
+          </g>
+          <!-- DS -->
+          <polyline points="70,149 306.7,180.3 543.3,226.9 780,267.2" fill="none" stroke="#3355E8" stroke-width="2.5" stroke-dasharray="7 4"/>
+          <g fill="#3355E8">
+            <circle cx="70" cy="149" r="4.2"/><circle cx="306.7" cy="180.3" r="4.2"/><circle cx="543.3" cy="226.9" r="4.2"/><circle cx="780" cy="267.2" r="4.2"/>
+          </g>
+          <g font-size="10.5" fill="#9A9E9F" font-family="monospace" text-anchor="middle">
+            <text x="70" y="326">64K–128K</text>
+            <text x="306.7" y="326">128K–256K</text>
+            <text x="543.3" y="326">256K–512K</text>
+            <text x="780" y="326">512K–1M</text>
+          </g>
+        </svg>
+        <div class="chart-note">
+          数据为 SuperCLUE-LongContext 2026 年 11 月分档得分。1M 区间最高为 Kimi 24.07，Qwen 20.72，Hy4 17.11，DeepSeek 13.68。
+        </div>
+    </div>
+
+    <h3 style="font-family:var(--serif);font-size:22px;margin:48px 0 16px" class="reveal">能力侧写：强项比总分更有用</h3>
+    <div class="table-wrap reveal" id="capability-matrix">
+      <table style="min-width:760px">
+        <thead>
+          <tr>
+            <th style="width:190px">模型</th>
+            <th>编程 / Agent</th>
+            <th>长上下文</th>
+            <th>多模态理解</th>
+            <th>工具 / 电脑操作</th>
+            <th>私有化</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="mname"><i style="background:#7A4FD6"></i>Qwen4-Max</span></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d1">○</span><span class="d1">○</span><span class="d1">○</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#1A1A1A"></i>Kimi K3.1 Pro</span></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d2">◐</span><span class="d2">◐</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#1E7BD6"></i>混元 Hy4</span></td>
+            <td><div class="dots"><span class="d2">◐</span><span class="d2">◐</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#3355E8"></i>DeepSeek V4 Pro</span></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d1">○</span><span class="d1">○</span><span class="d1">○</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#0891B2"></i>豆包 Seed 2.1 Pro</span></td>
+            <td><div class="dots"><span class="d2">◐</span><span class="d2">◐</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d2">◐</span><span class="d2">◐</span><span class="d1">○</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d1">○</span><span class="d1">○</span><span class="d1">○</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#C2410C"></i>GLM-5.4</span></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d2">◐</span><span class="d2">◐</span><span class="d2">◐</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#D6336C"></i>MiniMax-M4</span></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d3">●</span></div></td>
+            <td><div class="dots"><span class="d3">●</span><span class="d3">●</span><span class="d2">◐</span></div></td>
+            <td><div class="dots"><span class="d2">◐</span><span class="d2">◐</span><span class="d2">◐</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#4B6F8A"></i>ERNIE 5.0</span></td>
+            <td><div class="dots"><span class="d1">○</span><span class="d2">◐</span><span class="d1">○</span></div></td>
+            <td><div class="dots"><span class="d1">○</span><span class="d1">○</span><span class="d1">○</span></div></td>
+            <td><div class="dots"><span class="d2">◐</span><span class="d2">◐</span><span class="d1">○</span></div></td>
+            <td><div class="dots"><span class="d2">◐</span><span class="d2">◐</span><span class="d1">○</span></div></td>
+            <td><div class="dots"><span class="d1">○</span><span class="d1">○</span><span class="d1">○</span></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="matrix-legend">
+      <span><b>● ● ●</b> 强</span>
+      <span><i>◐</i> 中 / 需验证</span>
+      <span><em>○</em> 弱 / 未开放</span>
+      <span>编辑判断，依据公开评测、产品能力与开源状态，非官方评分</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 03 PRICE ================= -->
+<section class="section" id="price">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03</div>
+      <div>
+        <div class="eyebrow">Pricing</div>
+        <h2>价格：先看输出价，再看缓存价</h2>
+        <p class="lede">
+          把价格拆成三个变量：输入价、输出价、缓存命中价。只看输入价会选错，
+          只看单价会忽略 token 效率。同一负载下，月账单可以从 ¥9 一直到 ¥266。
+        </p>
+      </div>
+    </div>
+
+    <div class="table-wrap reveal">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:170px">模型</th>
+            <th style="width:78px">厂商</th>
+            <th style="width:92px">上线</th>
+            <th style="width:130px">参数（总 / 激活）</th>
+            <th style="width:112px">上下文 / 最大输出</th>
+            <th class="mono" style="text-align:right">输入 ¥</th>
+            <th class="mono" style="text-align:right">输出 ¥</th>
+            <th style="width:84px">开源性</th>
+            <th style="width:200px">一句话定位</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="mname"><i style="background:#7A4FD6"></i>Qwen4-Max</span></td>
+            <td>阿里</td>
+            <td class="mono">11-16</td>
+            <td class="mono">2.4T / 71B</td>
+            <td class="mono">1M / —</td>
+            <td class="num-cell">10</td>
+            <td class="num-cell">30</td>
+            <td><span class="tag closed">闭源</span></td>
+            <td>长上下文与中文复杂任务的全能旗舰</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#1A1A1A"></i>Kimi K3.1 Pro</span></td>
+            <td>月之暗面</td>
+            <td class="mono">10-24</td>
+            <td class="mono">3T 级 / 104B</td>
+            <td class="mono">1M / —</td>
+            <td class="num-cell">13</td>
+            <td class="num-cell">68</td>
+            <td><span class="tag open">开源</span></td>
+            <td>长程 Coding / Agent，办公交付强</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#1E7BD6"></i>混元 Hy4</span></td>
+            <td>腾讯</td>
+            <td class="mono">11-04</td>
+            <td class="mono">770B / 49B</td>
+            <td class="mono">1M / 64K</td>
+            <td class="num-cell">6</td>
+            <td class="num-cell">18</td>
+            <td><span class="tag plan">计划开源</span></td>
+            <td>视觉 + 电脑操作，性价比最高的旗舰</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#3355E8"></i>DeepSeek V4 Pro</span><span class="sub">V4-Pro-0813</span></td>
+            <td>深度求索</td>
+            <td class="mono">08-13</td>
+            <td class="mono">1.6T / 49B</td>
+            <td class="mono">1M / 384K</td>
+            <td class="num-cell">9</td>
+            <td class="num-cell">27</td>
+            <td><span class="tag open">MIT</span></td>
+            <td>开源最强通用底座，适合私有化</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#3355E8"></i>DeepSeek V4.1 Flash</span></td>
+            <td>深度求索</td>
+            <td class="mono">10-17</td>
+            <td class="mono">552B / —</td>
+            <td class="mono">1M / 384K</td>
+            <td class="num-cell">3</td>
+            <td class="num-cell">9</td>
+            <td><span class="tag open">MIT</span></td>
+            <td>低价长上下文，批量与 RAG 首选</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#0891B2"></i>豆包 Seed 2.1 Pro</span></td>
+            <td>字节</td>
+            <td class="mono">09-23</td>
+            <td class="mono">未公开</td>
+            <td class="mono">1M / 256K</td>
+            <td class="num-cell">6</td>
+            <td class="num-cell">30</td>
+            <td><span class="tag closed">闭源</span></td>
+            <td>文本 / 图 / 视频全模态，Agent 交付</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#C2410C"></i>GLM-5.4</span></td>
+            <td>智谱</td>
+            <td class="mono">11-23</td>
+            <td class="mono">~750B / Loop</td>
+            <td class="mono">1M / 128K</td>
+            <td class="num-cell">8</td>
+            <td class="num-cell">28</td>
+            <td><span class="tag plan">计划开源</span></td>
+            <td>泛 Coding：视频、游戏、3D、机械设计</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#D6336C"></i>MiniMax-M4</span></td>
+            <td>MiniMax</td>
+            <td class="mono">12-03</td>
+            <td class="mono">2.74T / 66B</td>
+            <td class="mono">1M / 262K</td>
+            <td class="num-cell">5</td>
+            <td class="num-cell">20</td>
+            <td><span class="tag plan">计划开源</span></td>
+            <td>原生多模态，长程编码性价比高</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#0891B2"></i>豆包 Seed 2.1 Lite</span></td>
+            <td>字节</td>
+            <td class="mono">09-23</td>
+            <td class="mono">未公开</td>
+            <td class="mono">1M / 256K</td>
+            <td class="num-cell">0.8</td>
+            <td class="num-cell">2.7</td>
+            <td><span class="tag closed">闭源</span></td>
+            <td>高并发轻任务，轻量档中少有支持音频输入</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#C2410C"></i>GLM-5.3-Flash</span></td>
+            <td>智谱</td>
+            <td class="mono">2026-08</td>
+            <td class="mono">未公开</td>
+            <td class="mono">1M / 128K</td>
+            <td class="num-cell">0.8</td>
+            <td class="num-cell">2.8</td>
+            <td><span class="tag closed">闭源</span></td>
+            <td>纯文本轻任务，限时五折到 0.4 / 1.4</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#1E7BD6"></i>混元 Hy4 flash</span></td>
+            <td>腾讯</td>
+            <td class="mono">2026-11</td>
+            <td class="mono">未披露</td>
+            <td class="mono">—</td>
+            <td class="num-cell">0.5</td>
+            <td class="num-cell">2.0</td>
+            <td><span class="tag closed">—</span></td>
+            <td>极致低价，缓存命中仅 ¥0.02</td>
+          </tr>
+          <tr>
+            <td><span class="mname"><i style="background:#4B6F8A"></i>ERNIE 5.0</span></td>
+            <td>百度</td>
+            <td class="mono">2026-01</td>
+            <td class="mono">未公开</td>
+            <td class="mono">128K / 64K</td>
+            <td class="num-cell">6–10</td>
+            <td class="num-cell">24–40</td>
+            <td><span class="tag closed">闭源</span></td>
+            <td>百度生态接入，长上下文是短板</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="chart-note" style="border-top:none;padding-top:10px">
+      <b>注：</b>单位为元 / 百万 token，取国内官网人民币刊例价（2026-12-02 至 12-13），未含税与促销。
+      Kimi 为官方标准版 13 / 68（Highspeed 26 / 136）；Batch 为标准价的 60%。豆包 Lite 音频输入为 12 元 / 百万 token。
+      ERNIE 5.0 按输入长度分档计价：表中 6–10 / 24–40 为展示区间（对应 <code>price_in_display</code> / <code>price_out_display</code>），成本图仍按数值价 6 / 24 计算。
+    </div>
+
+    <div class="tiles reveal">
+      <div class="tile">
+        <div class="k">约 3–5.3×</div>
+        <div class="t">输出价是输入价的倍数（Kimi 5.2 倍）</div>
+        <div class="d">写作、代码、Agent 等输出密集型任务，输出价才是账单主变量。</div>
+      </div>
+      <div class="tile">
+        <div class="k">5%–20%</div>
+        <div class="t">缓存命中价占输入价的比例</div>
+        <div class="d">Qwen4-Max 缓存 ¥0.5、Hy4 ¥0.3、豆包 ¥1.2。长系统提示词与知识库场景必开。</div>
+      </div>
+      <div class="tile">
+        <div class="k">5 折</div>
+        <div class="t">Batch 批处理的典型折扣</div>
+        <div class="d">离线标注、批量摘要可省一半。Qwen4 的 Batch 与 Kimi 的 Batch 均已开放。</div>
+      </div>
+      <div class="tile">
+        <div class="k">¥68</div>
+        <div class="t">豆包会员月费 ≈ 5,760 万 token</div>
+        <div class="d">会员只含 App 权益，不含 API。个人低频用订阅，团队嵌入产品必须走 API。</div>
+      </div>
+    </div>
+
+    <div class="chart-card reveal" style="margin-top:40px">
+      <div class="chart-head">
+        <div class="chart-title">同一负载的月成本：1,000 万输入 + 200 万输出</div>
+        <div class="chart-unit">人民币 / 月</div>
+      </div>
+      <div class="legend">
+        <span><i style="background:#DED8CB"></i>输入成本</span>
+        <span><i style="background:#B93A2B"></i>输出成本</span>
+      </div>
+            <svg viewBox="0 0 900 594" role="img" class="data-chart" aria-label="同一负载下各模型月成本堆叠条形图" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="#E7E2D6" stroke-width="1">
+      <line x1="250.0" y1="58" x2="250.0" y2="554"/>
+      <line x1="340.0" y1="58" x2="340.0" y2="554"/>
+      <line x1="430.0" y1="58" x2="430.0" y2="554"/>
+      <line x1="520.0" y1="58" x2="520.0" y2="554"/>
+      <line x1="610.0" y1="58" x2="610.0" y2="554"/>
+      <line x1="700.0" y1="58" x2="700.0" y2="554"/>
+      <line x1="790.0" y1="58" x2="790.0" y2="554"/>
+      </g>
+      <text x="240" y="85" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">混元 Hy4 flash</text>
+      <rect x="250" y="70" width="9.0" height="20" fill="#DED8CB"/>
+      <rect x="259.0" y="70" width="7.2" height="20" fill="#B93A2B"/>
+      <text x="274.2" y="85" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥9</text>
+      <text x="240" y="125" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">豆包 Seed 2.1 Lite</text>
+      <rect x="250" y="110" width="14.4" height="20" fill="#DED8CB"/>
+      <rect x="264.4" y="110" width="9.7" height="20" fill="#B93A2B"/>
+      <text x="282.1" y="125" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥13.4</text>
+      <text x="240" y="165" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">GLM-5.3-Flash</text>
+      <rect x="250" y="150" width="14.4" height="20" fill="#DED8CB"/>
+      <rect x="264.4" y="150" width="10.1" height="20" fill="#B93A2B"/>
+      <text x="282.5" y="165" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥13.6</text>
+      <text x="240" y="205" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">DeepSeek V4.1 Flash</text>
+      <rect x="250" y="190" width="54.0" height="20" fill="#DED8CB"/>
+      <rect x="304.0" y="190" width="32.4" height="20" fill="#B93A2B"/>
+      <text x="344.4" y="205" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥48</text>
+      <text x="240" y="245" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">MiniMax-M4</text>
+      <rect x="250" y="230" width="90.0" height="20" fill="#DED8CB"/>
+      <rect x="340.0" y="230" width="72.0" height="20" fill="#B93A2B"/>
+      <text x="420.0" y="245" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥90</text>
+      <text x="240" y="285" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">混元 Hy4</text>
+      <rect x="250" y="270" width="108.0" height="20" fill="#DED8CB"/>
+      <rect x="358.0" y="270" width="64.8" height="20" fill="#B93A2B"/>
+      <text x="430.8" y="285" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥96</text>
+      <text x="240" y="325" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">ERNIE 5.0</text>
+      <rect x="250" y="310" width="108.0" height="20" fill="#DED8CB"/>
+      <rect x="358.0" y="310" width="86.4" height="20" fill="#B93A2B"/>
+      <text x="452.4" y="325" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥108</text>
+      <text x="240" y="365" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">豆包 Seed 2.1 Pro</text>
+      <rect x="250" y="350" width="108.0" height="20" fill="#DED8CB"/>
+      <rect x="358.0" y="350" width="108.0" height="20" fill="#B93A2B"/>
+      <text x="474.0" y="365" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥120</text>
+      <text x="240" y="405" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">GLM-5.4</text>
+      <rect x="250" y="390" width="144.0" height="20" fill="#DED8CB"/>
+      <rect x="394.0" y="390" width="100.8" height="20" fill="#B93A2B"/>
+      <text x="502.8" y="405" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥136</text>
+      <text x="240" y="445" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">DeepSeek V4 Pro</text>
+      <rect x="250" y="430" width="162.0" height="20" fill="#DED8CB"/>
+      <rect x="412.0" y="430" width="97.2" height="20" fill="#B93A2B"/>
+      <text x="517.2" y="445" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥144</text>
+      <text x="240" y="485" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">Qwen4-Max</text>
+      <rect x="250" y="470" width="180.0" height="20" fill="#DED8CB"/>
+      <rect x="430.0" y="470" width="108.0" height="20" fill="#B93A2B"/>
+      <text x="546.0" y="485" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥160</text>
+      <text x="240" y="525" font-size="12" fill="#3C4047" text-anchor="end" font-family="sans-serif">Kimi K3.1 Pro *</text>
+      <rect x="250" y="510" width="234.0" height="20" fill="#DED8CB"/>
+      <rect x="484.0" y="510" width="244.8" height="20" fill="#B93A2B"/>
+      <text x="736.8" y="525" font-size="11" fill="#14161A" text-anchor="start" font-family="monospace">¥266</text>
+      <line x1="250" y1="554" x2="790" y2="554" stroke="#B9B2A4"/>
+      <text x="250.0" y="574" font-size="10.5" fill="#9A9E9F" text-anchor="middle" font-family="monospace">0</text>
+      <text x="340.0" y="574" font-size="10.5" fill="#9A9E9F" text-anchor="middle" font-family="monospace">50</text>
+      <text x="430.0" y="574" font-size="10.5" fill="#9A9E9F" text-anchor="middle" font-family="monospace">100</text>
+      <text x="520.0" y="574" font-size="10.5" fill="#9A9E9F" text-anchor="middle" font-family="monospace">150</text>
+      <text x="610.0" y="574" font-size="10.5" fill="#9A9E9F" text-anchor="middle" font-family="monospace">200</text>
+      <text x="700.0" y="574" font-size="10.5" fill="#9A9E9F" text-anchor="middle" font-family="monospace">250</text>
+      <text x="790.0" y="574" font-size="10.5" fill="#9A9E9F" text-anchor="middle" font-family="monospace">300</text>
+      </svg>
+      <div class="chart-note">
+        <b>* Kimi 按官方标准版 13 / 68 计算。</b>Highspeed 版为 26 / 136，同负载月成本约 ¥532；Batch 为标准价的 60%，约 ¥160。
+        输出成本在 Kimi、豆包、MiniMax 的账单中占比接近或超过一半——这正是 Agent 与代码场景最容易超预算的地方。
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 04 SCENARIO ================= -->
+<section class="section" id="scenario">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04</div>
+      <div>
+        <div class="eyebrow">Use Cases</div>
+        <h2>场景：没有全能冠军，只有匹配</h2>
+        <p class="lede">
+          总分第一不等于任务第一。长程编码看 Kimi，超长中文看 Qwen4，屏幕操作看 Hy4，
+          多模态看豆包与 MiniMax，私有化看 DeepSeek。下面按八类真实任务给出首选与备选。
+        </p>
+      </div>
+    </div>
+
+    <div class="scenario-grid">
+      <div class="scenario reveal">
+        <div class="sc-top">
+          <div class="sc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6 3 12l5 6M16 6l5 6-5 6"/></svg></div>
+          <h4>长程编码 / 多文件重构</h4>
+        </div>
+        <div class="sc-pick"><span class="pick-label">首选</span><span class="chip" style="color:#1A1A1A;border-color:#1A1A1A">Kimi K3.1 Pro</span></div>
+        <p>官方称代码、Agent、知识类基准达到或接近最强闭源模型；Terminal-Bench 4.1 上领先 MiniMax M4。适合跨文件、多轮迭代的工程任务。</p>
+        <div class="sc-alt">备选：GLM-5.4（Coding Plan $18/月起，Claude Code 兼容）· Qwen4-Max（CodeArena 全球第 6）· DeepSeek V4 Pro（MIT，可自建）</div>
+      </div>
+
+      <div class="scenario reveal">
+        <div class="sc-top">
+          <div class="sc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div>
+          <h4>中文长文档 / 合同 / 研报</h4>
+        </div>
+        <div class="sc-pick"><span class="pick-label">首选</span><span class="chip" style="color:#7A4FD6;border-color:#7A4FD6">Qwen4-Max</span></div>
+        <p>通用总分 61.61（并列国内第一）；1M 桶检索 20.72 分，中文复杂任务与长文档是其舒适区。缓存命中价 ¥0.5，适合反复带同一份底稿。</p>
+        <div class="sc-alt">备选：DeepSeek V4.1 Flash（¥3/¥9，成本约为其三分之一）· GLM-5.4（1M 上下文，128K 输出）</div>
+      </div>
+
+      <div class="scenario reveal">
+        <div class="sc-top">
+          <div class="sc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/></svg></div>
+          <h4>图片 / 视频 / 截图理解</h4>
+        </div>
+        <div class="sc-pick"><span class="pick-label">首选</span><span class="chip" style="color:#0891B2;border-color:#0891B2">豆包 Seed 2.1 Pro</span></div>
+        <p>原生支持文本、图片、视频输入，多模态理解是其这一代升级重点；与火山方舟的工具链、审核与部署配套最完整。</p>
+        <div class="sc-alt">备选：Qwen4-Max（原生视觉）· MiniMax-M4（原生多模态，¥5/¥20）· GLM-5.4（视频/图像输入）</div>
+      </div>
+
+      <div class="scenario reveal">
+        <div class="sc-top">
+          <div class="sc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-6 1.5L10 20z"/></svg></div>
+          <h4>电脑操作 / GUI Agent / RPA</h4>
+        </div>
+        <div class="sc-pick"><span class="pick-label">首选</span><span class="chip" style="color:#1E7BD6;border-color:#1E7BD6">混元 Hy4</span></div>
+        <p>这一代首次加入 Computer Use，可结合图形界面与命令行执行任务；对 Blender、CAD 等专业软件做过专项训练。国内少数把「操作电脑」作为主线能力的旗舰。</p>
+        <div class="sc-alt">备选：Qwen4-Max（工具调用与长程任务）· 豆包 Seed 2.1 Pro（Agent 交付）</div>
+      </div>
+
+      <div class="scenario reveal">
+        <div class="sc-top">
+          <div class="sc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></div>
+          <h4>高并发客服 / 分类 / 抽取</h4>
+        </div>
+        <div class="sc-pick"><span class="pick-label">首选</span><span class="chip" style="color:#0891B2;border-color:#0891B2">豆包 Seed 2.1 Lite</span></div>
+        <p>¥0.8/¥2.7，1M 上下文、256K 输出，且是少数支持音频输入的轻量档。FAQ、工单分类、信息抽取这类「输入长、输出短」的任务足够。</p>
+        <div class="sc-alt">备选：GLM-5.3-Flash（限时 ¥0.4/¥1.4）· Hy4 flash（¥0.5/¥2.0）· DeepSeek V4.1 Flash（¥3/¥9，难例兜底）</div>
+      </div>
+
+      <div class="scenario reveal">
+        <div class="sc-top">
+          <div class="sc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
+          <h4>私有化 / 信创 / 数据不出域</h4>
+        </div>
+        <div class="sc-pick"><span class="pick-label">首选</span><span class="chip" style="color:#3355E8;border-color:#3355E8">DeepSeek V4 Pro</span></div>
+        <p>MIT 协议、权重开放、1.6T/49B 稀疏架构，单 token 算力可控；SWE Verified 80.6，是开源阵营里最适合做基座的通用模型。</p>
+        <div class="sc-alt">备选：Kimi K3.1 Pro（权重已开放）· 混元 Hy4（权重将开源）· MiniMax-M4（已宣布开源，截至 12-12 未发布）</div>
+      </div>
+
+      <div class="scenario reveal">
+        <div class="sc-top">
+          <div class="sc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></div>
+          <h4>办公文档交付（Excel / PPT / Word）</h4>
+        </div>
+        <div class="sc-pick"><span class="pick-label">首选</span><span class="chip" style="color:#1A1A1A;border-color:#1A1A1A">Kimi K3.1 Pro</span></div>
+        <p>官方称在 Office QA Pro v2 与 SpreadsheetBench v2 上取得全球最佳，超过 Opus 5.5、GPT 6 Astra。适合「直接交出文件」而不是「给一段文字」。</p>
+        <div class="sc-alt">备选：Qwen4-Max（千问办公已接入 10 款模型）· 豆包 Seed 2.1 Pro（火山方舟办公套件）</div>
+      </div>
+
+      <div class="scenario reveal">
+        <div class="sc-top">
+          <div class="sc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="M12 22V12M4 7l8 5 8-5"/></svg></div>
+          <h4>内容 / 游戏 / 3D 创作</h4>
+        </div>
+        <div class="sc-pick"><span class="pick-label">首选</span><span class="chip" style="color:#C2410C;border-color:#C2410C">GLM-5.4</span></div>
+        <p>智谱把「泛 Coding」扩展到视频制作、游戏开发、3D 建模与机械设计；Loop Transformer 用 750B 参数换取 2–3T 级模型的推理深度，非高峰可达 200 token/s。</p>
+        <div class="sc-alt">备选：Kimi K3.1 Pro（3D 创作与网页生成）· 豆包 Seedream 5.5（图像创作，非语言模型）</div>
+      </div>
+    </div>
+
+    <h3 style="font-family:var(--serif);font-size:22px;margin:48px 0 10px" class="reveal">一条可落地的三层路由</h3>
+    <p style="font-size:14px;color:var(--ink2);max-width:760px" class="reveal">按任务难度分流，而不是按品牌统一采购。流量占比是经验值，需按业务分布校准。</p>
+    <div class="route">
+      <div class="route-card l1 reveal">
+        <div class="tier">Tier 1 · 轻量</div>
+        <h4>高频简单任务</h4>
+        <div class="share">80<small>% 流量</small></div>
+        <div class="range">输入 ¥0.8 / 百万（标准版）</div>
+        <ul>
+          <li>豆包 Seed 2.1 Lite</li>
+          <li>说明：本层仅列路由配置中的代表模型</li>
+        </ul>
+      </div>
+      <div class="route-card l2 reveal">
+        <div class="tier">Tier 2 · 主力</div>
+        <h4>通用生产任务</h4>
+        <div class="share">15<small>% 流量</small></div>
+        <div class="range">输入 ¥6–10 / 百万</div>
+        <ul>
+          <li>豆包 Seed 2.1 Pro</li>
+          <li>Qwen4-Max</li>
+          <li>GLM-5.4</li>
+          <li>说明：层成本按三款月成本均值计算</li>
+        </ul>
+      </div>
+      <div class="route-card l3 reveal">
+        <div class="tier">Tier 3 · 攻坚</div>
+        <h4>难例与关键交付</h4>
+        <div class="share">5<small>% 流量</small></div>
+        <div class="range">输入 ¥13 / 百万（标准版）</div>
+        <ul>
+          <li>Kimi K3.1 Pro</li>
+          <li>说明：失败重试时升级，不默认使用</li>
+          <li>说明：按任务成本而非单价验收</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout reveal">
+      <div class="ct">算一笔账</div>
+      <p>80% 流量用 ¥13.4 的轻量档（豆包 Seed 2.1 Lite）、15% 用约 ¥138.7 的主力档（豆包 Seed 2.1 Pro / Qwen4-Max / GLM-5.4 的月成本均值）、5% 用 ¥266 的攻坚档（Kimi K3.1 Pro），加权月成本约 <b>¥44.8</b>；同样的量全部走 Kimi K3.1 Pro 则需 ¥266。差距不是来自某一家的折扣，而是来自「不让简单任务用贵模型」。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 05 VENDOR ================= -->
+<section class="section" id="vendor">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05</div>
+      <div>
+        <div class="eyebrow">Vendor Strategy</div>
+        <h2>厂商：三条路线，三种议价方式</h2>
+        <p class="lede">
+          看参数不如看策略。开源派用权重换生态，云入口派用场景换黏性，差异化派用单项能力换溢价。
+          采购方需要据此判断：谁是长期供应商，谁只是短期备胎。
+        </p>
+      </div>
+    </div>
+
+    <div class="vendor-grid">
+      <div class="vendor reveal">
+        <h4>开源换生态</h4>
+        <p>DeepSeek 以 MIT 协议开放 V4，把「可私有化」变成默认选项；Kimi 用 3T 级开源模型争夺开发者心智；智谱、腾讯、MiniMax 均承诺或已开放权重。对采购方意味着更强的议价能力、更低的锁定风险，也意味着要自己承担部署与运维。</p>
+        <div class="vchips">
+          <span class="vchip">DeepSeek · MIT</span>
+          <span class="vchip">Kimi · 开源</span>
+          <span class="vchip">Hy4 · 计划开源</span>
+          <span class="vchip">GLM · 计划开源</span>
+          <span class="vchip">MiniMax · 计划开源</span>
+        </div>
+        <div class="note">适合：有 GPU 资源、数据敏感、需要深度微调的中大型团队。</div>
+      </div>
+      <div class="vendor reveal">
+        <h4>模型 + 云 + 入口</h4>
+        <p>阿里把 Qwen4-Max 第一时间接入千问办公、Qoder 与千问 App，并用 Token Plan 锁定用量；字节用豆包 + 火山方舟把模型、审核、部署打包；百度把文心接进千帆与自家生态。接入最快、工具链最全，但单价与议价空间通常更硬。</p>
+        <div class="vchips">
+          <span class="vchip">阿里 · Qwen4</span>
+          <span class="vchip">字节 · 豆包</span>
+          <span class="vchip">百度 · ERNIE</span>
+        </div>
+        <div class="note">适合：希望两周内上线、缺少 ML 工程团队的业务方。</div>
+      </div>
+      <div class="vendor reveal">
+        <h4>单项能力换溢价</h4>
+        <p>腾讯把 Computer Use 与专业软件操作做成差异点；智谱用 Loop Transformer 走「不加参数换深度」的路线，并把 Coding 扩展到视频、游戏、3D；MiniMax 坚持原生多模态与长程编码。它们不一定总分最高，但在特定任务上更难替代。</p>
+        <div class="vchips">
+          <span class="vchip">Hy4 · Computer Use</span>
+          <span class="vchip">GLM · 泛 Coding</span>
+          <span class="vchip">MiniMax · 原生多模态</span>
+          <span class="vchip">Kimi · 长程 Agent</span>
+        </div>
+        <div class="note">适合：有明确任务画像、愿意按场景做组合的团队。</div>
+      </div>
+    </div>
+
+    <div class="callout reveal" style="margin-top:34px">
+      <div class="ct">一个容易被忽略的信号</div>
+      <p>这一代国产旗舰的「标配」已经变成：1M 上下文、原生视觉、工具调用、上下文缓存、Batch。真正的差异化正在从「模型会不会」转向「能不能连续工作几小时不出错」，以及「失败一次要烧掉多少 token」。选型时应把长程任务的成功率与重试成本纳入评测，而不只是单轮跑分。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 06 PLAYBOOK ================= -->
+<section class="section" id="playbook">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06</div>
+      <div>
+        <div class="eyebrow">Playbook</div>
+        <h2>采购：六条能省钱、少踩坑的规则</h2>
+        <p class="lede">
+          价格表会变，方法不会。下面六条按实施顺序排列，前三条决定成本量级，后三条决定能不能长期跑下去。
+        </p>
+      </div>
+    </div>
+
+    <div class="plays">
+      <div class="play reveal">
+        <div class="pn">RULE 01</div>
+        <h4>先分层，再比价</h4>
+        <p>把请求按难度分成三档，分别选型。不要让客服 FAQ 走 Kimi，也不要让跨文件重构走 Lite。分层带来的成本差异，远大于同一档位内换供应商。</p>
+      </div>
+      <div class="play reveal">
+        <div class="pn">RULE 02</div>
+        <h4>先压 token，再压单价</h4>
+        <p>Qwen4-Max 把单任务 token 从 289K 降到 151K，成本降 58%。提示词瘦身、上下文裁剪、结构化输出，往往比谈判折扣更有效。</p>
+      </div>
+      <div class="play reveal">
+        <div class="pn">RULE 03</div>
+        <h4>把缓存和 Batch 当基础设施</h4>
+        <p>缓存命中价通常只有输入价的 5%–20%；离线任务用 Batch 再打五折。长系统提示词、知识库、代码仓库三类场景，不开缓存等于默认多付一倍。</p>
+      </div>
+      <div class="play reveal">
+        <div class="pn">RULE 04</div>
+        <h4>按「任务成本」验收，不按单价</h4>
+        <p>真正该跟踪的指标是 <code>单任务成本 = token 用量 × 单价 + 重试成本</code>。一个单价便宜但需要三次重试的模型，通常比贵一次成功的模型更贵。</p>
+      </div>
+      <div class="play reveal">
+        <div class="pn">RULE 05</div>
+        <h4>把开源当议价筹码，也当退路</h4>
+        <p>DeepSeek 的 MIT 协议、Kimi 的开放权重与 Hy4 的开源承诺，给了采购方「随时自建」的选项。即使不自建，也应该在谈判桌上保留这个选项。</p>
+      </div>
+      <div class="play reveal">
+        <div class="pn">RULE 06</div>
+        <h4>合规与标识先行</h4>
+        <p>面向公众提供生成式 AI 服务，需完成安全评估与算法备案；按《人工智能生成合成内容标识办法》对生成内容打标。涉及境外模型时，先确认数据出境路径。</p>
+      </div>
+    </div>
+
+    <div class="callout reveal">
+      <div class="ct">促销提醒</div>
+      <p>Hy4 与 Hy4 flash 的五折活动截止 2026-12-31；GLM-5.3-Flash 的限时价为 0.4 / 1.4，到期恢复 0.8 / 2.8。把促销价写进年度预算，是最常见的成本误判。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 07 TIMELINE ================= -->
+<section class="section" id="timeline">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07</div>
+      <div>
+        <div class="eyebrow">Timeline</div>
+        <h2>四个月，八次换代</h2>
+        <p class="lede">
+          从 8 月到 12 月，主流厂商几乎每两到三周就有一次旗舰更新。选型周期如果超过一个季度，
+          就需要重新跑一遍评测。
+        </p>
+      </div>
+    </div>
+
+    <div class="timeline reveal">
+      <div class="tl">
+        <div class="date">08.13</div>
+        <h4>DeepSeek V4-Pro-0813</h4>
+        <p>V4 Pro 正式版 GA，SWE Verified 80.6，开源最强底座。</p>
+      </div>
+      <div class="tl">
+        <div class="date">09.23</div>
+        <h4>豆包 Seed 2.1 Pro / Lite</h4>
+        <p>Coding、Agent、多模态全面升级，1M 上下文。</p>
+      </div>
+      <div class="tl">
+        <div class="date">10.17</div>
+        <h4>DeepSeek V4.1 Flash</h4>
+        <p>552B 总参数，1M 上下文，把长上下文打到 ¥3。</p>
+      </div>
+      <div class="tl">
+        <div class="date">10.24</div>
+        <h4>Kimi K3.1 Pro</h4>
+        <p>3T 级开源旗舰，长程 Agent 与办公交付。</p>
+      </div>
+      <div class="tl">
+        <div class="date">11.04</div>
+        <h4>腾讯混元 Hy4 正式版</h4>
+        <p>770B，首次加入视觉与 Computer Use。</p>
+      </div>
+      <div class="tl">
+        <div class="date">11.16</div>
+        <h4>Qwen4-Max</h4>
+        <p>2.4T/71B，原生视觉，单任务成本降 58%。</p>
+      </div>
+      <div class="tl">
+        <div class="date">11.23</div>
+        <h4>GLM-5.4</h4>
+        <p>首个 Loop Transformer 旗舰，泛 Coding。</p>
+      </div>
+      <div class="tl">
+        <div class="date">12.03</div>
+        <h4>MiniMax-M4</h4>
+        <p>2.74T/66B，原生多模态，¥5/¥20。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 08 SOURCES ================= -->
+<section class="section" id="sources">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">08</div>
+      <div>
+        <div class="eyebrow">Sources & Method</div>
+        <h2>来源、口径与局限</h2>
+        <p class="lede">
+          核心价格与评测数据取自 2026-09-13 之后发布或更新的公开信息；模型首发时间作为背景标注，可能早于该窗口。
+          价格为国内官网人民币刊例价，不含税、促销与协议折扣。
+        </p>
+      </div>
+    </div>
+
+    <div class="src-list reveal">
+      <div class="src"><span class="n">01</span><div><a href="https://www.superclueai.com/" target="_blank" rel="noopener"><b>SuperCLUE 2026 年 11 月中文通用能力榜</b></a><br><span>superclueai.com · 2026-11-18 更新</span></div></div>
+      <div class="src"><span class="n">02</span><div><a href="https://www.superclueai.com/specialized/LongContext" target="_blank" rel="noopener"><b>SuperCLUE-LongContext 2026 年 11 月</b></a><br><span>2026-11-18 示例更新日 · superclueai.com/specialized/LongContext</span></div></div>
+      <div class="src"><span class="n">03</span><div><a href="https://www.163.com/dy/article/LBRNJL6J0511DDOK.html" target="_blank" rel="noopener"><b>阿里研究院《Qwen4-Max 正式上线》</b></a><br><span>2026-11-16 · 参数、基准、定价</span></div></div>
+      <div class="src"><span class="n">04</span><div><a href="https://cloud.tencent.com/developer/article/2776227" target="_blank" rel="noopener"><b>腾讯云《混元 Hy4 正式版发布》</b></a><br><span>2026-11-04 · 770B、Computer Use、¥6/¥18</span></div></div>
+      <div class="src"><span class="n">05</span><div><a href="https://docs.bigmodel.cn/cn/guide/models/glm-5.4" target="_blank" rel="noopener"><b>智谱开放平台 GLM-5.4 模型文档</b></a><br><span>2026-11-23 发布 · 2026-12-02 标准 API 上线</span></div></div>
+      <div class="src"><span class="n">06</span><div><a href="https://www.stdaily.com/web/gdxw/2026-10/24/content_602239.html" target="_blank" rel="noopener"><b>科技日报《月之暗面发布 Kimi K3.1 Pro》</b></a><br><span>2026-10-24 · 3T 级、1M 上下文、开源</span></div></div>
+      <div class="src"><span class="n">07</span><div><a href="https://www.volcengine.com/docs/82379/2578669" target="_blank" rel="noopener"><b>火山方舟《模型上线公告》</b></a><br><span>2026-12-08 更新 · 豆包 2.1、Kimi、GLM-5.4、MiniMax M4</span></div></div>
+      <div class="src"><span class="n">08</span><div><a href="http://deepseek.ai/deepseek-v4" target="_blank" rel="noopener"><b>DeepSeek V4 技术页与 V4-Pro-0813</b></a><br><span>2026-08-13 GA · 1.6T/49B、1M 上下文、MIT</span></div></div>
+      <div class="src"><span class="n">09</span><div><a href="https://cloud.tencent.com/developer/article/2809163" target="_blank" rel="noopener"><b>MiniMax M4 发布说明</b></a><br><span>2026-12-03 · 2.74T/66B、¥5/¥20、计划开源</span></div></div>
+      <div class="src"><span class="n">10</span><div><a href="https://ai.it168.com/a2026/1203/6960/000006960663.shtml" target="_blank" rel="noopener"><b>IT168《2026 年大模型 API 怎么选》</b></a><br><span>2026-12-03 · 三档定价与选型建议</span></div></div>
+      <div class="src"><span class="n">11</span><div><a href="https://www.llmrates.ai/zh-Hans" target="_blank" rel="noopener"><b>llmrates.ai 大模型价格行情</b></a><br><span>2026-12-13 更新 · 人民币单价交叉核对</span></div></div>
+      <div class="src"><span class="n">12</span><div><a href="https://aiapi-pro.com/blog/what-1m-tokens-costs-10-chinese-flagships-2026" target="_blank" rel="noopener"><b>NovAI《What 1M Tokens Actually Costs》</b></a><br><span>2026-12-11 · 国际站美元价与负载测算</span></div></div>
+      <div class="src"><span class="n">13</span><div><a href="https://www.llmreference.com/provider/baidu-qianfan/models" target="_blank" rel="noopener"><b>百度千帆 ERNIE 5.0 定价页</b></a><br><span>2026-10 更新 · ¥6/¥24 起，128K 上下文</span></div></div>
+      <div class="src"><span class="n">14</span><div><a href="https://platform.moonshot.cn/docs/pricing" target="_blank" rel="noopener"><b>Kimi K3.1 Pro 官方定价页</b></a><br><span>2026-12-13 示例读取日 · platform.moonshot.cn · ¥13/¥68，1M 上下文，Batch 6 折</span></div></div>
+    </div>
+
+    <div class="method reveal">
+      <h4>Method & Caveats</h4>
+      <p><b>能力口径。</b> SuperCLUE 为第三方中文评测，五大任务、分差 1 分内视为并列；它不能覆盖所有业务场景。厂商自报的基准（如 SWE Verified、Terminal-Bench、Office QA Pro）在文中均标注「官方称」。</p>
+      <p><b>价格口径。</b> 统一采用国内官网人民币刊例价，按每百万 token 计。国际站美元价、渠道托管价（如火山方舟）、Batch 价与缓存价在文中单独标注。促销价未计入主表。</p>
+      <p><b>负载假设。</b> 月成本按 1,000 万输入 + 200 万输出估算，不含缓存命中、重试与工具调用开销；真实账单会因任务结构显著偏离。</p>
+      <p><b>时效性。</b> 大模型价格与版本调整频繁，部分模型在报告写作期间仍在灰度或等待权重发布。下单前请以厂商控制台当日报价与模型卡为准。</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="fw">
+    <div><b>大模型：能力、价格与场景</b><br>2026 Q4 AI 模型选型报告 · 数据截至 2026-12-13</div>
+    <div style="text-align:right">公开信息整理，不构成采购承诺<br>价格与评测以厂商官方页面为准</div>
+  </div>
+</footer>
+
+<script>
+  document.documentElement.classList.add('js');
+
+  // reading progress
+  var bar = document.getElementById('progress');
+  var nav = document.getElementById('nav');
+  function onScroll(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    var p = max > 0 ? (h.scrollTop || document.body.scrollTop) / max : 0;
+    bar.style.width = (p * 100).toFixed(2) + '%';
+    if ((h.scrollTop || document.body.scrollTop) > window.innerHeight * 0.7) {
+      nav.classList.add('show');
+    } else {
+      nav.classList.remove('show');
+    }
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  // reveal
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting) {
+          e.target.classList.add('in');
+          io.unobserve(e.target);
+        }
+      });
+    }, {threshold: 0.12, rootMargin: '0px 0px -40px 0px'});
+    document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
+  } else {
+    document.querySelectorAll('.reveal').forEach(function(el){ el.classList.add('in'); });
+  }
+</script>
+</body>
+</html>

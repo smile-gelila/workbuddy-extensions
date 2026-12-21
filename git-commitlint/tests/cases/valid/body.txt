@@ -1,0 +1,6 @@
+fix(cli): stop range from crashing when there are no commits
+
+rev-list returns nothing before the first commit of a repository,
+which used to end in an immediate error exit.
+
+Closes #42

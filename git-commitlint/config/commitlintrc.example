@@ -1,0 +1,64 @@
+# .commitlintrc — commit message rules (POSIX sh syntax, loaded on every commit)
+#
+# Precedence (later wins):
+#   built-in defaults  ->  ~/.commitlintrc  ->  <repo>/.commitlintrc  ->  $COMMITLINT_CONFIG
+#
+# Keep this file at the repository root; the commit-msg hook reads it on each
+# commit. For untrusted repositories, set CL_ALLOW_REPO_CONFIG=0 to stop it from
+# being sourced.
+
+# ---------------------------------------------------------------------------
+# Allowed commit types (space separated)
+# ---------------------------------------------------------------------------
+CL_TYPES="feat fix docs style refactor perf test build ci chore revert"
+
+# ---------------------------------------------------------------------------
+# Scope: empty means unrestricted; once set, scopes must come from this list
+# e.g. CL_SCOPES="api web auth order"
+# ---------------------------------------------------------------------------
+CL_SCOPES=""
+
+# Require a scope on every commit: 1 required / 0 optional
+CL_REQUIRE_SCOPE=0
+
+# Maximum header (first line) length in characters counted as UTF-8 code points;
+# 0 disables the limit
+CL_MAX_HEADER=72
+
+# Forbid a trailing period on the header (both "." and "。")
+CL_SUBJECT_NO_PERIOD=1
+
+# Subject case: any = unrestricted / lower = no uppercase letters
+CL_SUBJECT_CASE=any
+
+# Require a blank line between the header and the body (extra blank lines are fine)
+CL_BODY_BLANK_LINE=1
+
+# When the header uses "!", require a "BREAKING CHANGE: ..." line in the body
+CL_REQUIRE_BREAKING_DESC=0
+
+# ---------------------------------------------------------------------------
+# Generated commits are allowed by default
+# ---------------------------------------------------------------------------
+CL_ALLOW_MERGE=1        # Merge branch 'xxx'
+CL_ALLOW_REVERT=1       # Revert "feat: xxx"
+CL_ALLOW_FIXUP=1        # fixup! / squash! / amend! (created by git rebase --autosquash)
+CL_ALLOW_INITIAL=1      # Initial commit
+CL_ALLOW_WIP=0          # commits starting with WIP
+
+# ---------------------------------------------------------------------------
+# Extra header pattern to allow (POSIX ERE), e.g. to accept gitmoji style
+# e.g. CL_EXTRA_PATTERN='^:[a-z0-9_+-]+: .+'
+# ---------------------------------------------------------------------------
+CL_EXTRA_PATTERN=""
+
+# ---------------------------------------------------------------------------
+# Interaction
+# ---------------------------------------------------------------------------
+CL_TEMPLATE=1           # add the format hint when the editor opens (prepare-commit-msg)
+CL_CHAIN=1              # chain to the repository's own .git/hooks/<name>
+CL_COLOR=auto           # auto / always / never
+CL_HELP=1               # print the help block on failure
+CL_VERBOSE=0            # 1 = also print a line when the message passes
+CL_ALLOW_REPO_CONFIG=1  # 0 = ignore <repo>/.commitlintrc (useful in ~/.commitlintrc)
+CL_COMMENT_CHAR=""      # empty = follow git core.commentChar ("#" by default)
