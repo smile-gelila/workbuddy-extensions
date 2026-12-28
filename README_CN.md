@@ -79,7 +79,7 @@
 
 **用量与余额**
 
-- **AI 模型用量** — 一条命令查清 WorkBuddy、DeepSeek、MiniMax 的用量与余额，数字与网页控制台一致：WorkBuddy 可用积分 / 总积分及套餐基础 / 赠送 / 购买 / 平台奖励拆分，DeepSeek 充值余额、赠送余额、累计消费金额与周期消费金额 / API 请求次数 / Tokens，MiniMax 订阅配额（5h 限额、周限额的总额度与已用百分比及重置倒计时、视频赠送）、积分余额与构成、当日语言模型 Token 与缓存命中率；用 `playwright-core` 驱动本机 Edge/Chrome 复用网页登录态、在页面上下文调用网页同款接口；支持 `--period`（today / 7d / 30d）、`--json`、`status` / `login` / `logout` 登录态管理。（平台：跨平台，需 Chrome 或 Edge 与桌面环境；文档：[ai-model-usage](ai-model-usage/SKILL.md)）
+- **AI 模型用量** — 一条命令查清 WorkBuddy、DeepSeek、Kimi、MiniMax 的用量与余额，数字与网页控制台一致：WorkBuddy 可用积分 / 总积分及套餐基础 / 赠送 / 购买 / 平台奖励拆分，DeepSeek 充值余额、赠送余额、累计消费金额与周期消费金额 / API 请求次数 / Tokens，Kimi 可用余额（充值余额 + 赠送余额）、今日消费金额、累计消费金额与周期消费金额（接口原始金额按页面口径 ÷ 1e5 换算为元，今日消费金额排在累计消费金额之前），MiniMax 订阅配额（5h 限额、周限额的总额度与已用百分比及重置倒计时、视频赠送）、积分余额与构成、当日语言模型 Token 与缓存命中率；用 `playwright-core` 驱动本机 Edge/Chrome 复用网页登录态、在页面上下文调用网页同款接口；支持 `--period`（today / 7d / 30d，DeepSeek 与 Kimi 另支持 yesterday / thisMonth / lastMonth）、`--json`、`status` / `login` / `logout` 登录态管理。（平台：跨平台，需 Chrome 或 Edge 与桌面环境；文档：[ai-model-usage](ai-model-usage/SKILL.md)）
 
 **报告与写作**
 

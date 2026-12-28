@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 
 const workbuddy = require('../scripts/lib/providers/workbuddy');
 const deepseek = require('../scripts/lib/providers/deepseek');
+const kimi = require('../scripts/lib/providers/kimi');
 const minimax = require('../scripts/lib/providers/minimax');
 const { renderResult } = require('../scripts/lib/display');
 const util = require('../scripts/lib/util');
@@ -191,6 +192,235 @@ test('DeepSeek: FETCH_SCRIPT 从 localStorage.userToken 读取令牌并附带 Au
     if (prevStorage === undefined) delete global.localStorage; else global.localStorage = prevStorage;
     if (prevLocation === undefined) delete global.location; else global.location = prevLocation;
   }
+});
+
+test('Kimi: 对照页面截图（原始金额单位 1/100000 元：cur 5000000 + voucher_cur 1500000 -> 可用余额 ¥65.00；consumes data:null 按 0）', () => {
+  const userInfo = { code: 0, data: { uid: 'u-1', organizations: [{ organization: { id: 'org-1' } }] } };
+  const account = {
+    code: 0,
+    data: {
+      cur: 5000000, voucher_cur: 1500000, acc: 5000000, voucher_acc: 1500000,
+      voucher_expired: 0, use: 0, today_consume: 0,
+    },
+  };
+  const r = kimi.buildResult({
+    userInfo, account, consumes: { code: 0, data: null }, period: 'today',
+    range: kimi.computeRange('today', new Date('2026-12-29T02:48:00+08:00')),
+  });
+  assert.deepEqual(r.available, [{ currency: 'CNY', amount: 65 }]);
+  assert.deepEqual(r.balance, [{ currency: 'CNY', amount: 50 }]);
+  assert.deepEqual(r.granted, [{ currency: 'CNY', amount: 15 }]);
+  assert.equal(r.todayCost, 0);
+  assert.deepEqual(r.totalCost, [{ currency: 'CNY', amount: 0 }]);
+  assert.equal(r.totalRecharge, 50);
+  assert.equal(r.giftedTotal, 15);
+  assert.equal(r.giftedExpired, 0);
+  assert.equal(r.frozen, 0);
+  assert.deepEqual(r.usage, { cost: [{ currency: 'CNY', amount: 0 }] });
+  const text = renderResult(r, { color: false, time: '2026-12-29 02:48:00' }).join('\n');
+  assert.match(text, /可用余额\n  ¥65\.00 CNY/);
+  assert.match(text, /充值余额\n  ¥50\.00 CNY/);
+  assert.match(text, /赠送余额\n  ¥15\.00 CNY/);
+  assert.match(text, /今日消费金额\n  ¥0\.00 CNY/);
+  assert.match(text, /累计消费金额\n  ¥0\.00 CNY/);
+  // 今日消费金额排在累计消费金额之前；今日不再重复展示「今日用量」区块
+  assert.ok(text.indexOf('今日消费金额') > -1 && text.indexOf('今日消费金额') < text.indexOf('累计消费金额'));
+  assert.doesNotMatch(text, /今日用量/);
+});
+
+test('Kimi: 账户资金与周期消费（可用余额 = 充值余额 + 赠送余额，consumes 汇总区间内金额）', () => {
+  const userInfo = {
+    code: 0,
+    data: { uid: 'u-1', organizations: [{ organization: { id: 'org-1', group_id: 'free' }, role: 'admin' }] },
+  };
+  // 接口原始单位为 1/100000 元：1050000 -> 10.50 元
+  const account = {
+    code: 0,
+    data: {
+      cur: 1050000, voucher_cur: 250000, acc: 2000000, hold_amount: 0,
+      voucher_acc: 500000, voucher_expired: 100000, use: 1234000, today_consume: 56000,
+    },
+  };
+  const consumes = {
+    code: 0,
+    data: [
+      { date: '2026-12-29', product_type: 'model_inference', product_model_id: 'kimi-k2', api_key_id: 'k1', amount: 30000 },
+      { date: '2026-12-29', product_type: '$web_search', product_model_id: '$web_search', api_key_id: 'k1', amount: 6000 },
+      { date: '2026-12-28', product_type: 'model_inference', product_model_id: 'kimi-k2', api_key_id: 'k1', amount: 50000 },
+    ],
+  };
+  const now = new Date('2026-12-29T02:40:00+08:00');
+  const r = kimi.buildResult({ userInfo, account, consumes, period: 'today', range: kimi.computeRange('today', now) });
+  assert.equal(r.provider, 'kimi');
+  assert.equal(r.kind, 'wallet');
+  assert.equal(r.period, 'today');
+  assert.deepEqual(r.available, [{ currency: 'CNY', amount: 13 }]);
+  assert.deepEqual(r.balance, [{ currency: 'CNY', amount: 10.5 }]);
+  assert.deepEqual(r.granted, [{ currency: 'CNY', amount: 2.5 }]);
+  assert.deepEqual(r.totalCost, [{ currency: 'CNY', amount: 12.34 }]);
+  assert.equal(r.totalRecharge, 20);
+  assert.equal(r.giftedTotal, 5);
+  assert.equal(r.giftedExpired, 1);
+  assert.equal(r.frozen, 0);
+  assert.equal(r.todayCost, 0.56);
+  // 今日只汇总 12-29 的两条（0.30 + 0.06），不含 12-28 的 0.50
+  assert.deepEqual(r.usage, { cost: [{ currency: 'CNY', amount: 0.36 }] });
+
+  const week = kimi.buildResult({ userInfo, account, consumes, period: '7d', range: kimi.computeRange('7d', now) });
+  assert.equal(week.usage.cost[0].amount, 0.86);
+
+  const text = renderResult(r, { color: false, time: '2026-12-29 02:40:00' }).join('\n');
+  assert.match(text, /Kimi/);
+  assert.match(text, /可用余额/);
+  assert.match(text, /¥13\.00 CNY/);
+  assert.match(text, /充值余额/);
+  assert.match(text, /¥10\.50 CNY/);
+  assert.match(text, /赠送余额/);
+  assert.match(text, /¥2\.50 CNY/);
+  assert.match(text, /今日消费金额\n  ¥0\.56 CNY/);
+  assert.match(text, /累计消费金额\n  ¥12\.34 CNY/);
+  assert.ok(text.indexOf('今日消费金额') < text.indexOf('累计消费金额'));
+  assert.doesNotMatch(text, /今日用量/);
+
+  // 非今日周期：在下方追加周期用量块（近 7 天 = 0.86 元）
+  const weekText = renderResult(week, { color: false, time: '2026-12-29 02:40:00' }).join('\n');
+  assert.match(weekText, /── 近 7 天用量 ──/);
+  assert.match(weekText, /消费金额\n  ¥0\.86 CNY/);
+  assert.ok(weekText.indexOf('今日消费金额') < weekText.indexOf('累计消费金额'));
+  assert.ok(weekText.indexOf('累计消费金额') < weekText.indexOf('── 近 7 天用量 ──'));
+});
+
+test('Kimi: 小额精度（最多 5 位小数，与页面一致）与 consumes 原始单位换算', () => {
+  const account = {
+    code: 0,
+    data: { cur: 100000, voucher_cur: 0, use: 1234567, today_consume: 12345, hold_amount: 5000 },
+  };
+  const consumes = {
+    code: 0,
+    data: [{ date: '2026-12-29', amount: 30000 }, { date: '2026-12-29', amount: 6000 }],
+  };
+  const r = kimi.buildResult({
+    userInfo: { code: 0, data: {} }, account, consumes, period: 'today',
+    range: kimi.computeRange('today', new Date('2026-12-29T02:48:00+08:00')),
+  });
+  assert.equal(r.todayCost, 0.12345);
+  assert.deepEqual(r.usage, { cost: [{ currency: 'CNY', amount: 0.36 }] });
+  assert.equal(r.available[0].amount, 1);
+  assert.equal(r.totalCost[0].amount, 12.34567);
+  assert.equal(r.frozen, 0.05);
+  const text = renderResult(r, { color: false, time: '2026-12-29 02:48:00' }).join('\n');
+  assert.match(text, /今日消费金额\n  ¥0\.12345 CNY/);
+  assert.match(text, /累计消费金额\n  ¥12\.34567 CNY/);
+  assert.doesNotMatch(text, /赠送余额/);
+  // 页面金额最小单位 0.00001 元
+  assert.equal(kimi.MONEY_SCALE, 100000);
+  assert.equal(kimi.toYuan(1), 0.00001);
+});
+
+test('Kimi: 时间范围按北京时间（UTC+8）切日（today / yesterday / 7d / 30d / thisMonth / lastMonth）', () => {
+  const now = new Date('2026-12-29T02:40:00+08:00');
+  const BJ = 8 * 3600 * 1000;
+  const dayMs = 86400000;
+  const today = kimi.computeRange('today', now);
+  assert.equal(today.dateType, 'daily');
+  assert.equal(today.startMs, Date.UTC(2026, 11, 29) - BJ);
+  assert.equal(today.endMs, Date.UTC(2026, 11, 30) - BJ - 1);
+  const y = kimi.computeRange('yesterday', now);
+  assert.equal(y.startMs, Date.UTC(2026, 11, 28) - BJ);
+  assert.equal(y.endMs, Date.UTC(2026, 11, 29) - BJ - 1);
+  const week = kimi.computeRange('7d', now);
+  assert.equal(week.startMs, Date.UTC(2026, 11, 23) - BJ);
+  assert.equal(week.endMs - week.startMs + 1, 7 * dayMs);
+  const month = kimi.computeRange('30d', now);
+  assert.equal(month.startMs, Date.UTC(2026, 10, 30) - BJ);
+  assert.equal(month.endMs - month.startMs + 1, 30 * dayMs);
+  const thisMonth = kimi.computeRange('thisMonth', now);
+  assert.equal(thisMonth.startMs, Date.UTC(2026, 11, 1) - BJ);
+  assert.equal(thisMonth.endMs, Date.UTC(2026, 11, 30) - BJ - 1);
+  const lastMonth = kimi.computeRange('lastMonth', now);
+  assert.equal(lastMonth.startMs, Date.UTC(2026, 10, 1) - BJ);
+  assert.equal(lastMonth.endMs, Date.UTC(2026, 11, 1) - BJ - 1);
+  // UTC 零点附近：北京时间已经是次日
+  const lateUtc = new Date('2026-12-29T17:00:00.000Z'); // 北京时间 12-30 01:00
+  assert.equal(kimi.computeRange('today', lateUtc).startMs, Date.UTC(2026, 11, 30) - BJ);
+  // 非法周期按 today
+  assert.deepEqual(kimi.computeRange('1y', now), today);
+});
+
+test('Kimi: 401 / 业务码 401、20001 / code=error unauthorized 判定为未登录', () => {
+  assert.equal(kimi.isUnauthorized({ status: 401, json: { code: 'error', message: 'unauthorized' } }), true);
+  assert.equal(kimi.isUnauthorized({ status: 200, json: { code: 401 } }), true);
+  assert.equal(kimi.isUnauthorized({ status: 200, json: { code: 20001, message: 'token expired' } }), true);
+  assert.equal(kimi.isUnauthorized({ status: 200, json: { code: 0, data: {} } }), false);
+  assert.equal(kimi.isUnauthorized({ status: 500, json: null }), false);
+  assert.equal(kimi.buildResult({ userInfo: { code: 401, message: 'unauthorized' } }).logout, true);
+  assert.equal(kimi.buildResult({ userInfo: { code: 'error', message: 'unauthorized' } }).logout, true);
+  assert.equal(kimi.buildResult({ userInfo: { code: 0, data: {} }, account: { code: 20001 } }).logout, true);
+  assert.equal(kimi.buildResult({
+    userInfo: { code: 0, data: {} }, account: { code: 0, data: { cur: 1 } }, consumes: { code: 401 },
+  }).logout, true);
+});
+
+test('Kimi: 消费明细接口失败时保留余额并标记 usageError；赠送余额为 0 不展示', () => {
+  const userInfo = { code: 0, data: { uid: 'u', organizations: [{ organization: { id: 'o' } }] } };
+  const account = { code: 0, data: { cur: 100000, voucher_cur: 0, use: 300000 } };
+  const r = kimi.buildResult({ userInfo, account, consumes: { code: '500', message: 'server error' }, period: 'today' });
+  assert.deepEqual(r.available, [{ currency: 'CNY', amount: 1 }]);
+  assert.deepEqual(r.balance, [{ currency: 'CNY', amount: 1 }]);
+  assert.deepEqual(r.granted, []);
+  assert.equal(r.usage, null);
+  assert.match(r.usageError, /server error/);
+  const text = renderResult(r, { color: false, time: '2026-12-29 02:40:00' }).join('\n');
+  assert.match(text, /用量数据获取失败/);
+  assert.doesNotMatch(text, /赠送余额/);
+});
+
+test('Kimi: FETCH_SCRIPT 读取 localStorage.token 并附带 Authorization，按组织调用 account 与 consumes', async () => {
+  const calls = [];
+  const hadFetch = Object.prototype.hasOwnProperty.call(global, 'fetch');
+  const prevFetch = global.fetch;
+  const prevStorage = global.localStorage;
+  const prevLocation = global.location;
+  global.localStorage = {
+    getItem: (k) => {
+      if (k === 'token') return 'tok-abc';
+      // 记住的最近组织优先于第一个组织
+      if (k === 'console-recent-organization') return JSON.stringify({ 'u-1': 'org-2' });
+      return null;
+    },
+  };
+  global.location = { origin: 'https://platform.kimi.com' };
+  global.fetch = async (url, init) => {
+    calls.push({ url: String(url), headers: init.headers });
+    const u = String(url);
+    if (u.includes('/v1/settings/user-info')) {
+      return { status: 200, json: async () => ({ code: 0, data: { uid: 'u-1', organizations: [{ organization: { id: 'org-1' } }, { organization: { id: 'org-2' } }] } }) };
+    }
+    if (u.includes('/account')) return { status: 200, json: async () => ({ code: 0, data: { cur: 1 } }) };
+    return { status: 200, json: async () => ({ code: 0, data: [] }) };
+  };
+  try {
+    const r = await kimi.FETCH_SCRIPT({ startMs: 1000, endMs: 2000 });
+    assert.equal(r.oid, 'org-2');
+    assert.equal(calls.length, 3);
+    for (const c of calls) assert.equal(c.headers.Authorization, 'Bearer tok-abc');
+    assert.ok(calls[0].url.endsWith('/api/v1/settings/user-info'));
+    assert.ok(calls[1].url.includes('/api/v1/organizations/org-2/account'));
+    assert.ok(calls[2].url.includes('/api/v1/organizations/org-2/consumes?date_type=daily&start=1000&end=2000'));
+  } finally {
+    if (hadFetch) global.fetch = prevFetch; else delete global.fetch;
+    if (prevStorage === undefined) delete global.localStorage; else global.localStorage = prevStorage;
+    if (prevLocation === undefined) delete global.location; else global.location = prevLocation;
+  }
+});
+
+test('Kimi: 登录页与平台页 URL 判断', () => {
+  assert.equal(kimi.isLoginUrl('https://platform.kimi.com/login?redirect_url=https%3A%2F%2Fplatform.kimi.com%2Fconsole%2Faccount'), true);
+  assert.equal(kimi.isLoginUrl('https://platform.kimi.com/console/account'), false);
+  assert.equal(kimi.isAppUrl('https://platform.kimi.com/console/account'), true);
+  assert.equal(kimi.isAppUrl('https://platform.kimi.com/login'), false);
+  assert.equal(kimi.isAppUrl('https://platform.moonshot.cn/console/account'), true);
+  assert.equal(kimi.isAppUrl('https://statics.moonshot.cn/kimi-console/'), false);
 });
 
 test('MiniMax: 对照截图数据（配额 5h 已用 0%、周已用 47%，积分 2,650 = 充值积分 2,650，Token 139.05M，缓存 98.9%）', () => {

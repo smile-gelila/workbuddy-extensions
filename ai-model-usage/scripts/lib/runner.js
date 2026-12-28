@@ -7,12 +7,14 @@ const { LoginRequiredError, ProviderError } = require('./errors');
 
 const workbuddy = require('./providers/workbuddy');
 const deepseek = require('./providers/deepseek');
+const kimi = require('./providers/kimi');
 const minimax = require('./providers/minimax');
 
 /** 平台注册表（顺序即展示顺序） */
 const PROVIDERS = [
   { id: 'workbuddy', label: 'WorkBuddy', aliases: ['workbuddy', 'wb', 'work-buddy', 'codebuddy'], module: workbuddy },
   { id: 'deepseek', label: 'DeepSeek', aliases: ['deepseek', 'ds', 'deep-seek'], module: deepseek },
+  { id: 'kimi', label: 'Kimi', aliases: ['kimi', 'km', 'moonshot', 'moonshot-ai'], module: kimi },
   { id: 'minimax', label: 'MiniMax', aliases: ['minimax', 'mm', 'mini-max'], module: minimax },
 ];
 
@@ -24,11 +26,14 @@ function resolveProvider(name) {
   return null;
 }
 
-/** 为某个平台构造 probe 上下文（DeepSeek 需要时间段） */
+/** 为某个平台构造 probe 上下文（DeepSeek / Kimi 需要时间段） */
 function buildProbeContext(entry, options = {}) {
   const period = options.period || config.defaultPeriod;
   if (entry.id === 'deepseek') {
     return { period, range: deepseek.computeRange(period) };
+  }
+  if (entry.id === 'kimi') {
+    return { period, range: kimi.computeRange(period) };
   }
   if (entry.id === 'minimax') {
     return { period };

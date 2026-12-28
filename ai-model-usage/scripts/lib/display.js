@@ -93,6 +93,49 @@ function renderDeepSeek(p, r, meta) {
   return lines;
 }
 
+const KIMI_PERIOD_LABEL = {
+  today: '今日', yesterday: '昨日', '7d': '近 7 天', '30d': '近 30 天', thisMonth: '本月', lastMonth: '上月',
+};
+
+function renderKimi(p, r, meta) {
+  // Kimi 金额最小单位 0.00001 元（接口原始值 / 1e5），与页面一样保留 2—5 位小数
+  const KIMI_DIGITS = 5;
+  const lines = [];
+  lines.push(header(p, 'Kimi', '余额', meta.time));
+  lines.push('');
+  lines.push('  ' + p.dim('可用余额'));
+  lines.push('  ' + p.bold(formatMoneyList(r.available, KIMI_DIGITS)));
+  if (Array.isArray(r.balance) && r.balance.length > 0) {
+    lines.push('  ' + p.dim('充值余额'));
+    lines.push('  ' + formatMoneyList(r.balance, KIMI_DIGITS));
+  }
+  if (Array.isArray(r.granted) && r.granted.some((g) => g.amount > 0)) {
+    lines.push('  ' + p.dim('赠送余额'));
+    lines.push('  ' + formatMoneyList(r.granted, KIMI_DIGITS));
+  }
+  // 顺序与页面账户总览一致：今日消费金额在累计消费金额之前
+  lines.push('  ' + p.dim('今日消费金额'));
+  lines.push('  ' + p.bold(formatMoney(r.todayCost, 'CNY', KIMI_DIGITS)));
+  lines.push('  ' + p.dim('累计消费金额'));
+  lines.push('  ' + p.bold(formatMoneyList(r.totalCost, KIMI_DIGITS)));
+  // 非「今日」周期：在下方追加该周期消费金额（今日已在上面以「今日消费金额」展示，不重复）
+  if (r.period !== 'today') {
+    if (r.usage) {
+      const label = KIMI_PERIOD_LABEL[r.period] || r.period;
+      lines.push('');
+      lines.push(sectionTitle(p, `${label}用量`));
+      const items = [{ label: '消费金额', value: formatMoneyList(r.usage.cost, KIMI_DIGITS) }];
+      lines.push(...columns(p, items));
+    } else if (r.usageError) {
+      lines.push('  ' + p.yellow(`用量数据获取失败：${r.usageError}`));
+    }
+  } else if (r.usageError && !r.usage) {
+    // 今日消费金额来自账户接口；消费明细失败时仍展示今日消费金额，并附提示
+    lines.push('  ' + p.yellow(`用量数据获取失败：${r.usageError}`));
+  }
+  return lines;
+}
+
 function quotaLine(p, q) {
   const parts = [];
   if (q.key === 'video') {
@@ -168,6 +211,7 @@ function renderResult(result, options = {}) {
   switch (result.provider) {
     case 'workbuddy': return renderWorkBuddy(p, result, meta);
     case 'deepseek': return renderDeepSeek(p, result, meta);
+    case 'kimi': return renderKimi(p, result, meta);
     case 'minimax': return renderMiniMax(p, result, meta);
     default: return [JSON.stringify(result)];
   }

@@ -7,15 +7,22 @@
 const config = require('./lib/config');
 const { CliUsageError } = require('./lib/errors');
 
-const ALL_IDS = ['workbuddy', 'deepseek', 'minimax'];
+const ALL_IDS = ['workbuddy', 'deepseek', 'kimi', 'minimax'];
 const ALIASES = {
   workbuddy: 'workbuddy', wb: 'workbuddy', 'work-buddy': 'workbuddy', codebuddy: 'workbuddy',
   deepseek: 'deepseek', ds: 'deepseek', 'deep-seek': 'deepseek',
+  kimi: 'kimi', km: 'kimi', moonshot: 'kimi', 'moonshot-ai': 'kimi',
   minimax: 'minimax', mm: 'minimax', 'mini-max': 'minimax',
 };
 
-const HELP = `ai-model-usage ${config.version} — 命令行查询 AI 平台用量与余额
+/** 周期名归一：输入大小写不敏感，thisMonth / lastMonth 保持文档里的驼峰写法 */
+const PERIOD_CASE = { thismonth: 'thisMonth', lastmonth: 'lastMonth' };
+function normalizePeriodInput(value) {
+  const key = String(value).trim().toLowerCase();
+  return PERIOD_CASE[key] || key;
+}
 
+const HELP = `ai-model-usage ${config.version} — 命令行查询 AI 平台用量与余额
 用法（在技能目录内）:
   node scripts/ai-model-usage.js [命令] [平台...] [选项]
   （若已执行过 npm link，也可直接用 ai-model-usage [命令] [平台...]）
@@ -30,13 +37,14 @@ const HELP = `ai-model-usage ${config.version} — 命令行查询 AI 平台用�
 平台:
   workbuddy (别名 wb)     WorkBuddy 积分（https://www.workbuddy.cn/profile/plans-usage）
   deepseek  (别名 ds)     DeepSeek 充值余额与今日用量（https://platform.deepseek.com/usage）
+  kimi      (别名 km)     Kimi 开放平台余额与消费金额（https://platform.kimi.com/console/account）
   minimax   (别名 mm)     MiniMax 订阅配额与积分余额（https://platform.minimax.cn/console/usage）
 
 不指定平台时查询全部平台。
 
 选项:
   -p, --period <范围>     统计周期：today（默认）| 7d | 30d
-                          DeepSeek 另支持 yesterday | thisMonth | lastMonth
+                          DeepSeek / Kimi 另支持 yesterday | thisMonth | lastMonth
       --json              以 JSON 输出（便于脚本处理）
       --no-color          关闭彩色输出
   -t, --timeout <秒>      单个平台等待超时，默认 ${config.defaultTimeoutMs / 1000} 秒
@@ -48,6 +56,7 @@ const HELP = `ai-model-usage ${config.version} — 命令行查询 AI 平台用�
 示例:
   node scripts/ai-model-usage.js                      查询全部平台
   node scripts/ai-model-usage.js deepseek --period 7d 查询 DeepSeek 近 7 天用量
+  node scripts/ai-model-usage.js kimi --period 7d     查询 Kimi 近 7 天消费金额
   node scripts/ai-model-usage.js wb mm --json         以 JSON 输出 WorkBuddy 与 MiniMax
   node scripts/ai-model-usage.js login minimax        登录 MiniMax（首次使用前执行）
   node scripts/ai-model-usage.js login all            一个窗口里依次登录全部平台
@@ -72,10 +81,10 @@ function parseArgs(argv) {
     if (a === '-v' || a === '--version') { opts.version = true; continue; }
     if (a === '-p' || a === '--period') {
       const v = takeValue(i, a); i++;
-      opts.period = String(v).toLowerCase();
+      opts.period = normalizePeriodInput(v);
       continue;
     }
-    if (a.startsWith('--period=')) { opts.period = a.slice(9).toLowerCase(); continue; }
+    if (a.startsWith('--period=')) { opts.period = normalizePeriodInput(a.slice(9)); continue; }
     if (a === '--json') { opts.json = true; continue; }
     if (a === '--no-color') { opts.color = false; continue; }
     if (a === '--color') { opts.color = true; continue; }

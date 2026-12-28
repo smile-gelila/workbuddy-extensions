@@ -1,7 +1,7 @@
 {
   "name": "ai-model-usage",
-  "version": "1.0.0",
-  "description": "命令行查询 AI 平台用量与余额：WorkBuddy / DeepSeek / MiniMax",
+  "version": "1.1.0",
+  "description": "命令行查询 AI 平台用量与余额：WorkBuddy / DeepSeek / Kimi / MiniMax",
   "license": "MIT",
   "bin": {
     "ai-model-usage": "scripts/ai-model-usage.js"

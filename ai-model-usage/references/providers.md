@@ -95,6 +95,65 @@
 - 页面还会把用户最近一次选择的时间范围存在 localStorage（`deepseek.platform.usage.boardPreference.v1.<用户id>`）；本工具不读该偏好，始终按 `--period` 计算，避免依赖用户历史操作。
 - 页面导出/展示里的消费金额另有「按 API Key / 模型 / 类型分组」等明细，本工具只汇总总额，不出明细。
 
+## Kimi
+
+- 页面：`https://platform.kimi.com/console/account`（旧域名 `platform.moonshot.cn` 会重定向到 `platform.kimi.com`；未登录跳 `/login?redirect_url=https://platform.kimi.com/console/account`）
+- 登录态：`localStorage.token`（accessToken，作为请求头 `Authorization: Bearer <token>`）与 `localStorage.rtoken`（refreshToken）。页面自己的请求拦截器从 localStorage 读 `token` 加 Bearer；页面上下文里直接 `fetch` 不会自动带，需 `localStorage.getItem('token')` 后手动附带。accessToken 过期时页面会用 `rtoken` 调 `/proxy/usercenter?endpoint=refreshToken` 自动续期并写回 localStorage；探针对 401 给约 6 秒宽限等待续期，避免把刚过期的登录态误判为未登录。
+- 接口 base：`https://platform.kimi.com/api` + `/v1/...`（同源）；响应包裹 `{code, data, message}`，`code=0` 成功；HTTP 401 或业务码 `401` / `20001`、`{code:"error", message:"unauthorized"}` 视为未登录（实测未登录 `GET /api/v1/settings/user-info` 返回 HTTP 401 + `{"code":"error","message":"unauthorized"}`）。
+- 取数（页面内 `GET`，带 Bearer 令牌）：
+
+| 接口 | 用途 |
+| --- | --- |
+| `/api/v1/settings/user-info` | 登录态与用户信息：`uid`、`organizations[].organization.id`、`projects[]` |
+| `/api/v1/organizations/{oid}/account` | 账户资金：`cur`（充值余额）、`voucher_cur`（赠送金余额）、`acc`（累计充值）、`hold_amount`（冻结金额）、`voucher_acc`（赠送金额）、`voucher_expired`（已失效赠送金额）、`use`（累计消费）、`today_consume`（今日消费） |
+| `/api/v1/organizations/{oid}/consumes?date_type=daily&start&end` | 消费明细（账户总览「消费分析」同款）：`[{date, product_type, product_model_id, api_key_id, api_key_name, amount, project_id?}]` |
+
+- 当前组织 `oid`：与页面一致，优先取 `localStorage['console-recent-organization']`（`{uid: orgId}` 映射）里 `uid` 对应的组织，否则取 `organizations[0].organization.id`。
+
+### 指标口径
+
+**金额单位**：`account` 与 `consumes` 接口的金额都是「1/100000 元」为最小单位的原始整数（控制台前端常量 `e = 1e5`，页面展示前统一除以 `1e5`；实测账户 `cur=5000000` 页面显示 `¥50.00`）。本工具在 `kimi.js` 统一除以 `1e5` 换算成「元」输出：JSON 为元（最多 5 位小数），终端按页面 2—5 位小数展示（如 `¥65.00 CNY`、`¥0.12345 CNY`）。
+
+| 输出项 | 计算 |
+| --- | --- |
+| 可用余额（`available`） | `(cur + voucher_cur) / 1e5`（页面「可用余额」：充值余额与赠送金余额之和，数据约 10 分钟延迟） |
+| 充值余额（`balance`） | `cur / 1e5` |
+| 赠送余额（`granted`） | `voucher_cur / 1e5`；**仅当 > 0 时展示** |
+| 今日消费金额（`todayCost`） | `today_consume / 1e5`（页面账户总览「今日消费」卡片；终端排在累计消费金额之前） |
+| 累计消费金额（`totalCost`） | `use / 1e5`（页面账户总览「总消费」卡片） |
+| 累计充值（`totalRecharge`） | `acc / 1e5`（页面「累计充值」） |
+| 赠送金额（`giftedTotal`） | `voucher_acc / 1e5`（页面「赠送金额」） |
+| 已失效赠送金额（`giftedExpired`） | `voucher_expired / 1e5`（页面「已失效赠送金额」） |
+| 冻结金额（`frozen`） | `hold_amount / 1e5`（页面「冻结金额」；字段缺失记 0） |
+| 周期消费金额（`usage.cost`） | `consumes[]` 中日期落在周期区间内的 `amount` 原始值求和后 `/ 1e5`（同一日期按产品 / 模型 / API Key 会拆成多条，逐条累加） |
+
+- 页面所有金额按 `¥` 展示，本工具固定币种 `CNY`。
+- 终端排布：可用余额 → 充值余额 → 赠送余额（有则显示）→ **今日消费金额 → 累计消费金额**；默认 `today` 周期不再单独展示用量区块（今日金额已由「今日消费金额」给出）；`--period 7d / 30d / yesterday / thisMonth / lastMonth` 时在下方追加 `── 近 7 天用量 ──` 等周期用量块。
+- 消费明细接口异常（如无权限）不影响余额：此时 `usage: null` 并带 `usageError`，终端照常显示余额 / 今日消费金额并提示「用量数据获取失败」。
+- 无消费时 `consumes` 实测返回 `{"code":0,"data":null}`，按空列表处理（周期消费 0 元）；积分消费可能很小，JSON 保留最多 5 位小数、终端按 2—5 位展示，避免四舍五入到 0。
+
+### 周期与时间参数
+
+`consumes` 的 `start` / `end` 为毫秒时间戳，页面按**北京时间（UTC+8，固定偏移 28800000ms）**切分自然日（`computeRange(period, now)` 生成，左闭右闭）：
+
+| `--period` | 起止（北京时间） |
+| --- | --- |
+| `today`（默认） | 今天 00:00 → 明天 00:00 前 1ms |
+| `yesterday` | 昨天 00:00 → 今天 00:00 前 1ms |
+| `7d` | 今天往前 6 天 00:00 → 明天 00:00 前 1ms |
+| `30d` | 今天往前 29 天 00:00 → 明天 00:00 前 1ms |
+| `thisMonth` | 本月 1 日 00:00 → 明天 00:00 前 1ms |
+| `lastMonth` | 上月 1 日 00:00 → 本月 1 日 00:00 前 1ms |
+
+- 统一传 `date_type=daily`；日期过滤与页面「消费分析」一致：`Date.parse(item.date)` 落在 `[start, end]` 内才计入。
+- 页面默认记住上次选择的是按月 / 按年视图；本工具不读该偏好，始终按 `--period` 计算，避免依赖用户历史操作。
+
+### 已知边界
+
+- Kimi 控制台没有按周期汇总的「请求次数 / Tokens」接口：「用量监控」页面（`/v1/organizations/{oid}/usage-monitoring`）只有最近 24 小时的 RPM/TPM/ITPM/OTPM 峰值序列，「Caching 概览」（`/v1/organizations/{oid}/cache-overview/*`）只统计输入 Token 的缓存命中构成，均不对应当前周期总量；本工具不采集，也不从请求明细分页里自行累加（`/v1/organizations/{oid}/requests` 每页最多 100 条，不等同于全量）。
+- 组织级 `account` / `consumes` 接口要求当前组织可用；若「最近使用组织」在本地存储中失效则回退第一个组织。
+- `consumes` 与账户余额数据可能有约 10 分钟延迟（页面「可用余额」tooltip 同款说明）。
+
 ## MiniMax
 
 - 页面：`https://platform.minimax.cn/console/usage`（未登录先跳 `account.minimax.cn/unified-login` 的 OAuth 流程，登录后回到控制台）。审批/团队空间等情况下可能落在其它 `/console/*` 页面，只要是 `*.minimax.cn` 的控制台页面即可探测。
@@ -158,6 +217,6 @@
 
 ## 验证历史
 
-- 三个平台的口径均对照网页前端源码（下载页面 bundle 后定位到用量页组件与接口定义）与用户提供的网页截图核对，并用单元测试固定（`tests/providers.test.js`）。
+- 四个平台的口径均对照网页前端源码（下载页面 bundle 后定位到用量页组件与接口定义）：WorkBuddy / DeepSeek / MiniMax 另与用户提供的网页截图核对，Kimi 对照控制台前端源码、未登录实测响应，并在真实 Edge 内用模拟接口响应做过端到端验证；全部用单元测试固定（`tests/providers.test.js`）。
 - 页面探测、页面内接口调用、登录轮询（模拟登录跳转）、登出清理 Cookie 在真实 Edge + 网络拦截（mock 响应）下端到端验证通过。
 - 真实账号的线上数据需在已登录环境执行 `login` 后由用户验证；若平台接口有变，优先调整对应 `scripts/lib/providers/<平台>.js` 的 `FETCH_SCRIPT` 与 `buildResult`，并同步更新本文件与 `tests/providers.test.js`。

@@ -24,19 +24,20 @@ function formatNumber(value, maxFractionDigits = 2) {
 
 const CURRENCY_SYMBOL = { CNY: '¥', USD: '$' };
 
-/** 金额：51.4, CNY -> "¥51.40 CNY" */
-function formatMoney(amount, currency = 'CNY') {
+/** 金额：51.4, CNY -> "¥51.40 CNY"；maxFractionDigits 默认 2（Kimi 金额最小单位 0.00001 元，可传 5 保留到 5 位小数） */
+function formatMoney(amount, currency = 'CNY', maxFractionDigits = 2) {
   const n = Number(amount);
   if (!Number.isFinite(n)) return '--';
   const symbol = CURRENCY_SYMBOL[currency] || '';
-  const text = n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const digits = Math.max(2, Number(maxFractionDigits) || 2);
+  const text = n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: digits });
   return `${symbol}${text}${currency ? ' ' + currency : ''}`;
 }
 
 /** 多币种金额列表：[{currency, amount}] -> "¥51.40 CNY" 或 "¥51.40 CNY + $3.20 USD" */
-function formatMoneyList(list) {
+function formatMoneyList(list, maxFractionDigits = 2) {
   if (!Array.isArray(list) || list.length === 0) return '--';
-  return list.map((item) => formatMoney(item.amount, item.currency)).join(' + ');
+  return list.map((item) => formatMoney(item.amount, item.currency, maxFractionDigits)).join(' + ');
 }
 
 /** 紧凑数字（与 MiniMax 控制台一致）：139050000 -> "139.05M" */

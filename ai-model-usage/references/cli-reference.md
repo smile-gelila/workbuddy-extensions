@@ -16,6 +16,7 @@ node "$SKILL_DIR/scripts/ai-model-usage.js" [命令] [平台...] [选项]
 ```bash
 node "$SKILL_DIR/scripts/ai-model-usage.js" login workbuddy
 node "$SKILL_DIR/scripts/ai-model-usage.js" login deepseek
+node "$SKILL_DIR/scripts/ai-model-usage.js" login kimi
 node "$SKILL_DIR/scripts/ai-model-usage.js" login minimax
 ```
 
@@ -36,21 +37,22 @@ ai-model-usage [命令] [平台...] [选项]
 平台
   workbuddy (别名 wb)     WorkBuddy 积分
   deepseek  (别名 ds)     DeepSeek 充值余额与用量
+  kimi      (别名 km)     Kimi 可用余额、累计消费与周期消费金额
   minimax   (别名 mm)     MiniMax 订阅配额、积分余额与当日用量
   all                     全部平台（不指定平台时的默认值）
 ```
 
-- 不指定平台时按 WorkBuddy → DeepSeek → MiniMax 的顺序查询全部平台。
+- 不指定平台时按 WorkBuddy → DeepSeek → Kimi → MiniMax 的顺序查询全部平台。
 - 某个平台失败或未登录不会中断其他平台：逐项给出成功结果或失败原因；有失败时退出码为 `2`（部分成功）或 `1`（全部失败）。
-- `login` 支持多个平台（`login wb ds mm`）或 `all`（也等于不写平台）：只启动一个浏览器实例/窗口，按顺序每个平台开一个标签页等待登录，成功后关掉该标签页再切到下一个；某个平台超时或失败会继续下一个，窗口被关闭则中止剩余平台。`logout` 不指定平台时清除全部平台的登录态。
+- `login` 支持多个平台（`login wb ds km mm`）或 `all`（也等于不写平台）：只启动一个浏览器实例/窗口，按顺序每个平台开一个标签页等待登录，成功后关掉该标签页再切到下一个；某个平台超时或失败会继续下一个，窗口被关闭则中止剩余平台。`logout` 不指定平台时清除全部平台的登录态。
 - 浏览器窗口里始终保留一个空白保活标签页（`openPage` 不会关掉它，用户自己打开的网页标签也不会被清理）：Chromium 在关闭最后一个标签页时会退出整个浏览器进程，若没有保活标签，查完第一个平台关掉标签后浏览器就会退出，后续平台的查询 / 登录会以 “Target page, context or browser has been closed” 中断。
-- 平台别名大小写不敏感：`wb` / `workbuddy` / `codebuddy`、`ds` / `deepseek`、`mm` / `minimax`。
+- 平台别名大小写不敏感：`wb` / `workbuddy` / `codebuddy`、`ds` / `deepseek`、`km` / `kimi` / `moonshot`、`mm` / `minimax`。
 
 ## 选项
 
 | 选项 | 说明 |
 | --- | --- |
-| `-p, --period <范围>` | 统计周期：`today`（默认）\| `7d` \| `30d`；DeepSeek 另支持 `yesterday` \| `thisMonth` \| `lastMonth`。对 WorkBuddy 无效（页面只展示当前套餐周期） |
+| `-p, --period <范围>` | 统计周期：`today`（默认）\| `7d` \| `30d`；DeepSeek 与 Kimi 另支持 `yesterday` \| `thisMonth` \| `lastMonth`。对 WorkBuddy 无效（页面只展示当前套餐周期） |
 | `--json` | 以 JSON 输出（结构见下），适合脚本处理 |
 | `--no-color` | 关闭 ANSI 颜色（输出不是 TTY 或设置了 `NO_COLOR` 时自动关闭） |
 | `-t, --timeout <秒>` | 单个平台等待页面数据的超时，默认 45 秒 |
@@ -58,7 +60,7 @@ ai-model-usage [命令] [平台...] [选项]
 | `--browser <路径>` | 指定 Chrome / Edge / Chromium 可执行文件；也可用环境变量 `AI_MODEL_USAGE_BROWSER` |
 | `-h, --help` / `-v, --version` | 帮助 / 版本号 |
 
-周期口径：`today` = 本地时区今天 00:00 至现在；`7d` = 含今天在内的最近 7 个自然日；`30d` = 含今天在内的最近 30 个自然日；DeepSeek 的 `yesterday` / `thisMonth` / `lastMonth` 同样按本地时区自然日切分。页面每次只带你给的一个周期。
+周期口径：`today` = 本地时区今天 00:00 至现在；`7d` = 含今天在内的最近 7 个自然日；`30d` = 含今天在内的最近 30 个自然日；DeepSeek 与 Kimi 的 `yesterday` / `thisMonth` / `lastMonth` 同样按自然日切分（DeepSeek 按本机时区，Kimi 固定按页面口径的北京时间 UTC+8）。页面每次只带你给的一个周期。
 
 ## 环境变量
 
@@ -97,6 +99,19 @@ DeepSeek  余额  更新于 2026-12-19 19:30:00
 ── 今日用量 ──
   消费金额     API 请求次数    Tokens
   ¥0.00 CNY    0 次            0
+
+Kimi  余额  更新于 2026-12-29 02:41:22
+
+  可用余额
+  ¥65.00 CNY
+  充值余额
+  ¥50.00 CNY
+  赠送余额
+  ¥15.00 CNY
+  今日消费金额
+  ¥0.00 CNY
+  累计消费金额
+  ¥0.00 CNY
 
 MiniMax  可用额度  更新于 2026-12-19 19:30:00
   当前订阅 M Plan Pro
@@ -146,6 +161,17 @@ MiniMax  可用额度  更新于 2026-12-19 19:30:00
       "range": { "startSec": 1797609600, "endSec": 1797696000, "tzSec": 28800 }
     },
     {
+      "provider": "kimi", "kind": "wallet", "period": "today",
+      "available": [{ "currency": "CNY", "amount": 65 }],
+      "balance": [{ "currency": "CNY", "amount": 50 }],
+      "granted": [{ "currency": "CNY", "amount": 15 }],
+      "todayCost": 0,
+      "totalCost": [{ "currency": "CNY", "amount": 0 }],
+      "totalRecharge": 50, "giftedTotal": 15, "giftedExpired": 0, "frozen": 0,
+      "usage": { "cost": [{ "currency": "CNY", "amount": 0 }] },
+      "range": { "startMs": 1798473600000, "endMs": 1798559999999 }
+    },
+    {
       "provider": "minimax", "kind": "quota", "period": "today",
       "credits": { "total": 2650, "buckets": [{ "source": 2, "label": "充值积分", "balance": 2650 }] },
       "quotas": [
@@ -160,7 +186,8 @@ MiniMax  可用额度  更新于 2026-12-19 19:30:00
 }
 ```
 
-- `results[i].provider` 为 `workbuddy` / `deepseek` / `minimax`，`kind` 分别为 `credits` / `wallet` / `quota`。
+- `results[i].provider` 为 `workbuddy` / `deepseek` / `kimi` / `minimax`，`kind` 分别为 `credits` / `wallet` / `wallet` / `quota`。
+- Kimi 结果的金额均为**元**（接口原始金额以 1/100000 元为单位，已除以 `1e5` 换算；最多 5 位小数）：`available`（可用余额 = 充值余额 + 赠送余额）、`balance`（充值余额）、`granted`（赠送余额，余额 > 0 时非空）、`todayCost`（今日消费金额，页面「今日消费」）、`totalCost`（累计消费金额，页面「总消费」）与 `usage.cost`（周期消费金额）。`totalCost` / `usage.cost` 为 `[{currency, amount}]`；`totalRecharge` / `giftedTotal` / `giftedExpired` / `frozen` / `todayCost` 为数值，对应页面账户总览的累计充值 / 赠送金额 / 已失效赠送金额 / 冻结金额 / 今日消费。`usage` 为 `null` 且带 `usageError` 表示余额已取到但周期消费明细接口失败。
 - 失败项进入 `errors`：`provider`、`code`（`LOGIN_REQUIRED` / `PROVIDER_ERROR` 等）、`message`、`hint`；未登录时附带 `loginCommand`。
 - MiniMax 部分指标失败时仍算成功项，缺失说明在 `partialErrors`（字符串数组）；`credits.total` 为 `null` 表示积分余额未取到，`quotas` 为空数组表示配额未取到。
 - 浏览器启动失败（退出码 3）时不输出 JSON：错误写到 stderr。
@@ -177,20 +204,21 @@ MiniMax  可用额度  更新于 2026-12-19 19:30:00
 
 ## 登录态管理
 
-- `login <平台|all>...`：以有头模式打开平台登录页（WorkBuddy 登录页 / DeepSeek 登录页 / MiniMax 控制台），轮询到该平台用量接口可用为止；登录成功后自动打印一次查询结果。多个平台共用同一个浏览器窗口，依次登录。窗口关闭或超过 `--login-timeout`（按平台计时）即中止该平台。
+- `login <平台|all>...`：以有头模式打开平台登录页（WorkBuddy 登录页 / DeepSeek 登录页 / Kimi 登录页 / MiniMax 控制台），轮询到该平台用量接口可用为止；登录成功后自动打印一次查询结果。多个平台共用同一个浏览器窗口，依次登录。窗口关闭或超过 `--login-timeout`（按平台计时）即中止该平台。
 - 登录窗口以独立 Edge/Chrome 实例打开：登录态保存在独立的浏览器配置目录，与用户日常浏览器隔离（不读写日常配置，Chromium 同一配置目录也只能由一个进程使用，无法接管已运行的日常浏览器）；多平台请用一条 `login all` 只开一个窗口，而不是逐个平台分别启动。
 - 有头窗口不模拟视口（使用真实窗口尺寸与系统 DPI），避免 Windows 高缩放下微信扫码等跨域 iframe 被按物理像素放大而裁切。
 - 登录态保存在 `AI_MODEL_USAGE_HOME/browser-profile` 这个浏览器配置目录（Cookie 与 localStorage），不上传、不写技能目录。
 - `status`：逐个平台打开用量页实时探测，输出 `未登录` / `已登录（<平台> 数据正常）` 或失败原因。
 - `logout <平台|all>`：删除该平台域名下的 Cookie，并打开页面清理 localStorage / sessionStorage。
-- 登录态过期（DeepSeek 的 token 失效、MiniMax 会话过期等）时查询判为 `LOGIN_REQUIRED`，重新 `login` 即可。
+- 登录态过期（DeepSeek 的 token 失效、Kimi 的 Bearer 令牌过期、MiniMax 会话过期等）时查询判为 `LOGIN_REQUIRED`，重新 `login` 即可。
 
 ## 故障排查
 
 | 现象 | 处理 |
 | --- | --- |
 | 提示「未登录或登录状态已过期」 | 执行 `login <平台>` 重新登录 |
-| `login` 窗口里已登录但终端没反应 | 确认登录后页面已进入平台（WorkBuddy 个人中心 / DeepSeek 用量页 / MiniMax 控制台）；`login` 以用量接口可用为准 |
+| `login` 窗口里已登录但终端没反应 | 确认登录后页面已进入平台（WorkBuddy 个人中心 / DeepSeek 用量页 / Kimi 控制台 / MiniMax 控制台）；`login` 以用量接口可用为准 |
+| Kimi 已登录仍提示未登录 | Kimi 用 `localStorage.token` 作 Bearer 令牌（`rtoken` 负责续期），页面会自行刷新；探针对 401 留了约 6 秒宽限。确认登录后页面已到 `https://platform.kimi.com/console/account`；仍失败重新 `login kimi` |
 | 登录页二维码显示不全 / 只显示一条 | 旧版有头窗口在高 DPI 缩放下强制 1x 视口模拟所致；现已改为有头模式使用真实视口（`viewport: null`），重新运行 `login` 即可 |
 | 网页里已确认登录，`login` 却一直停在 DeepSeek 等待 | DeepSeek 接口要求 `Authorization: Bearer <token>`，令牌在 `localStorage.userToken`（JSON 包装取 `.value`）；旧版探针未带请求头返回 40002/40003 被判未登录，现已修复。更新后重新 `login` 或直接 `status` 验证 |
 | 每次 `login` 都新开一个 Edge 实例，能否复用日常 Edge | 登录态存放在独立配置目录，Chromium 同一配置目录只能单进程使用，自动化无法接管已在运行的日常 Edge；多平台用 `login all` 共用一个窗口 |
@@ -217,7 +245,7 @@ ai-model-usage/
 ├── package.json
 ├── references/
 │   ├── cli-reference.md        # 本文件
-│   └── providers.md            # 三平台指标口径、接口与字段映射
+│   └── providers.md            # 四平台指标口径、接口与字段映射
 ├── scripts/
 │   ├── ai-model-usage.js       # 命令行入口（usage/login/logout/status）
 │   ├── args.js                 # 参数解析、别名与帮助文本
@@ -233,8 +261,9 @@ ai-model-usage/
 │       └── providers/
 │           ├── workbuddy.js    # WorkBuddy 接口、口径与探测
 │           ├── deepseek.js     # DeepSeek 接口、时间段计算与探测
+│           ├── kimi.js         # Kimi 接口、时间段计算与探测
 │           └── minimax.js      # MiniMax 接口、口径与探测
 └── tests/
     ├── logic.test.js           # 参数解析、轮询状态机
-    └── providers.test.js       # 三平台口径换算、格式化、渲染
+    └── providers.test.js       # 四平台口径换算、格式化、渲染
 ```

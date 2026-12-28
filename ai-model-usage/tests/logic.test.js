@@ -9,7 +9,7 @@ const { CliUsageError } = require('../scripts/lib/errors');
 test('parseArgs: 默认查询所有平台', () => {
   const o = parseArgs([]);
   assert.equal(o.command, 'usage');
-  assert.deepEqual(o.providers, ['workbuddy', 'deepseek', 'minimax']);
+  assert.deepEqual(o.providers, ['workbuddy', 'deepseek', 'kimi', 'minimax']);
   assert.equal(o.json, false);
   assert.equal(o.period, null);
 });
@@ -24,16 +24,32 @@ test('parseArgs: 别名与平台顺序', () => {
   assert.deepEqual(o2.providers, ['minimax']);
   assert.equal(o2.color, false);
   assert.equal(o2.timeoutSec, 30);
+  // Kimi：kimi / km / moonshot 别名；all 按 WorkBuddy → DeepSeek → Kimi → MiniMax
+  assert.deepEqual(parseArgs(['kimi']).providers, ['kimi']);
+  assert.deepEqual(parseArgs(['km']).providers, ['kimi']);
+  assert.deepEqual(parseArgs(['moonshot']).providers, ['kimi']);
+  assert.deepEqual(parseArgs(['kimi', 'ds']).providers, ['kimi', 'deepseek']);
+  assert.deepEqual(parseArgs(['all']).providers, ['workbuddy', 'deepseek', 'kimi', 'minimax']);
+});
+
+test('parseArgs: thisMonth / lastMonth 大小写归一（与文档一致的驼峰值）', () => {
+  assert.equal(parseArgs(['--period', 'lastMonth']).period, 'lastMonth');
+  assert.equal(parseArgs(['--period', 'LASTMONTH']).period, 'lastMonth');
+  assert.equal(parseArgs(['--period=thismonth']).period, 'thisMonth');
+  assert.equal(parseArgs(['-p', 'thisMonth']).period, 'thisMonth');
+  assert.equal(parseArgs(['-p', '7D']).period, '7d');
+  assert.throws(() => parseArgs(['--period', 'lastmonthx']), /不支持的周期/);
 });
 
 test('parseArgs: login / logout 规则', () => {
   assert.equal(parseArgs(['login', 'deepseek']).command, 'login');
   assert.deepEqual(parseArgs(['login', 'deepseek']).providers, ['deepseek']);
   // login 不指定平台 = 全部平台；也支持一次指定多个平台（同一窗口依次登录）
-  assert.deepEqual(parseArgs(['login']).providers, ['workbuddy', 'deepseek', 'minimax']);
+  assert.deepEqual(parseArgs(['login']).providers, ['workbuddy', 'deepseek', 'kimi', 'minimax']);
   assert.deepEqual(parseArgs(['login', 'wb', 'ds']).providers, ['workbuddy', 'deepseek']);
-  assert.deepEqual(parseArgs(['login', 'all']).providers, ['workbuddy', 'deepseek', 'minimax']);
-  assert.deepEqual(parseArgs(['logout']).providers, ['workbuddy', 'deepseek', 'minimax']);
+  assert.deepEqual(parseArgs(['login', 'all']).providers, ['workbuddy', 'deepseek', 'kimi', 'minimax']);
+  assert.deepEqual(parseArgs(['login', 'kimi']).providers, ['kimi']);
+  assert.deepEqual(parseArgs(['logout']).providers, ['workbuddy', 'deepseek', 'kimi', 'minimax']);
   assert.deepEqual(parseArgs(['logout', 'mm']).providers, ['minimax']);
 });
 
@@ -210,7 +226,7 @@ test('回归: 有头模式关闭最后一个平台标签页后，后续平台查
   const { context, pages } = makeFakePersistentContext();
   await ensureKeeper(context);
   const results = [];
-  for (const url of ['https://www.workbuddy.cn/profile/plans-usage', 'https://platform.deepseek.com/usage', 'https://platform.minimax.cn/console/usage']) {
+  for (const url of ['https://www.workbuddy.cn/profile/plans-usage', 'https://platform.deepseek.com/usage', 'https://platform.kimi.com/console/account', 'https://platform.minimax.cn/console/usage']) {
     const page = await openPage(context, url);
     results.push(page.url());
     await page.close();
@@ -218,6 +234,7 @@ test('回归: 有头模式关闭最后一个平台标签页后，后续平台查
   assert.deepEqual(results, [
     'https://www.workbuddy.cn/profile/plans-usage',
     'https://platform.deepseek.com/usage',
+    'https://platform.kimi.com/console/account',
     'https://platform.minimax.cn/console/usage',
   ]);
   assert.equal(pages.length, 1);
