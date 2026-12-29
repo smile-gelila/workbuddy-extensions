@@ -3,7 +3,7 @@
 /**
  * 依赖定位与首次自动安装。
  *
- * 技能目录被 Junction 到 ~/.workbuddy/skills 后，仓库里默认没有 node_modules。
+ * 技能目录被 Link 到 ~/.workbuddy/skills 后，仓库里默认没有 node_modules。
  * 查找顺序：
  *   1. 常规 require 解析（技能目录或其上级目录里的 node_modules）
  *   2. 环境变量 AI_MODEL_USAGE_DEPS 指向的目录（含 node_modules/playwright-core）

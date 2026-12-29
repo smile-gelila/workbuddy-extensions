@@ -1,174 +1,126 @@
 # WorkBuddy Extensions
 
-[简体中文](README_CN.md) | **English**
+自用的 WorkBuddy / CodeBuddy 扩展合集（同时兼容遵循 SKILLS 规范的 AI Agent），目前包含 **1 个工具 · 3 个技能**。
 
-**WorkBuddy in-house extension collection**: 1 tool · 10 skills · 0 connectors.
+所有技能源码统一保存在本 Git 仓库中，通过 NTFS 目录链接（非 Windows 平台为符号链接）挂载到本地技能目录，使「开发与编辑」和「客户端加载使用」始终指向同一份文件，天然支持 diff、提交与版本回溯。
 
-Skill source lives in a single Git repository: on Windows, skills are linked into local skills directories using NTFS directory junctions; on other platforms it automatically falls back to directory symlinks. Together with commit linting and machine validation, this lets "editing skills" and "using skills" share the same files — the repository is the single source of truth, and local skills directories are just its entry points.
+**许可证**：[MIT](LICENSE) ｜ **导航**：[环境要求](#环境要求) · [快速开始](#快速开始) · [扩展列表](#扩展列表) · [开发约定](#开发约定) · [常见问题](#常见问题) · [目录结构](#目录结构)
 
-- **Compatibility**: WorkBuddy, CodeBuddy, and any AI agent following the SKILLS specification.
-- **License**: MIT (see [LICENSE](LICENSE)).
-- **References**: [WorkBuddy User Manual](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market) · [WorkBuddy Open Platform](https://open.workbuddy.cn/docs/skill)
+## 环境要求
 
-**Quick navigation**: [Requirements](#requirements) · [Path conventions](#path-conventions) · [Quick start](#quick-start) · [Extensions](#extensions) · [Conventions](#conventions) · [Commit convention](#commit-convention) · [Adding a skill](#adding-a-skill) · [Rollback and uninstall](#rollback-and-uninstall) · [FAQ](#faq) · [Directory structure](#directory-structure)
+| 适用范围 | 依赖要求 |
+| --- | --- |
+| 通用 | Git；WorkBuddy 或 CodeBuddy 客户端；运行 `link_skills.py` 需 Python 3 |
+| 提交信息检查（`git-commitlint`） | POSIX sh + Git（Windows 下使用 Git Bash、WSL 或 MSYS 均可），无需 Node.js |
+| AI 模型用量（`ai-model-usage`） | Node.js 18+；本机已安装 Microsoft Edge 或 Google Chrome；执行 `login` 扫码登录需桌面会话。唯一第三方依赖 `playwright-core` 会在首次运行时自动安装至 `~/.ai-model-usage/deps` |
 
-## Requirements
+## 快速开始
 
-- **All**: Git; WorkBuddy or CodeBuddy (or another agent compatible with the SKILLS specification)
-- **Commit message linting**: POSIX sh + Git (Git Bash / WSL / MSYS on any), zero dependencies, Node.js not required
-- **Link skill repository**: Windows + NTFS (uses directory junctions)
-- **Sync model config**: Windows + PowerShell + scheduled task (registering the S4U task requires administrator privileges)
-- **Sync terminal proxy**: Windows + PowerShell 5.1+; Git Bash / MSYS2 / PowerShell 7 / VS Code / Git are used if present and skipped otherwise; GitHub SSH proxying requires `connect.exe` bundled with Git for Windows
-- **Report and data scripts**: Python 3; third-party dependencies are listed in each `SKILL.md`, currently only `reset-yinxiangbiji-updatedtime` needs any (`evernote3`, `thrift`)
-- **AI model usage (ai-model-usage)**: Node.js 18+; needs Microsoft Edge or Google Chrome installed (drives the browser to reuse each platform's web login state); the only dependency is `playwright-core` (auto-installed to `~/.ai-model-usage/deps` on first run; offline install steps in `SKILL.md`); `login` needs a desktop session to show the browser window
+### 1. 链接技能到本地
 
-## Path conventions
+将仓库中的技能挂载到本地技能目录（默认 `~/.workbuddy/skills`）：
 
-Both the repository location and the model data file location are hard constraints, not preferences. Each rule is hardcoded in the corresponding skill's scripts, and the two are independent:
+```bash
+# 先预演：仅打印变更计划，不修改任何文件
+python link-skill-repository/scripts/link_skills.py --dry-run
 
-- **Repository location** (`junction-skill-repository` only): only recognizes `%USERPROFILE%\OneDrive\workbuddy-extensions` and `D:\OneDrive\workbuddy-extensions`, identified by a direct `.git` child folder. If neither exists, it reports "repository folder not found" and exits without searching other disks or cloud folders; use `--repo` to specify another path explicitly.
-- **Model data file location** (`sync-model-config` only): the cloud data file is named `wordbuddy-models.json`, and only `%USERPROFILE%\OneDrive` and `D:\OneDrive` are checked, in that order, using the first found. If neither exists, it reports "wordbuddy-models.json not found" and aborts without creating a new file or switching directories. It does not depend on the repository location — the symlinked `models.json` files are client-side config at `%USERPROFILE%\.workbuddy\models.json` and `%USERPROFILE%\.codebuddy\models.json`.
-
-So read the path conventions in `junction-skill-repository` before moving the repository, and read those in `sync-model-config` before moving the cloud model file. Also, the commit lint hook writes an absolute path to `git-commitlint/hooks` into `core.hooksPath`; re-run `install.sh` after moving the repository.
-
-## Quick start
-
-1. **Link skills** — point local skills directories at the repository. Recommended: use [Link Skill Repository](junction-skill-repository/SKILL.md) and just ask:
-
-   - "Junction all repository skills to local skills, dry-run first"
-   - "Only link business-finance-brief and taleb-mind-map"
-   - "Link all repository skills and clean up dangling links"
-   - "This skill's SKILL.md has junction_disabled: true; re-sync and remove its link"
-
-   On non-Windows platforms the script automatically falls back to directory symlinks. If the local skills volume is not NTFS (junctions unavailable), you can only **copy** the directory to `%USERPROFILE%\.workbuddy\skills` (or `%USERPROFILE%\.codebuddy\skills` for CodeBuddy): copying keeps two separate copies in the repo and locally, requiring manual sync and serving only as a fallback.
-
-2. **Enable commit message linting** — run once from the repository root:
-
-   ```bash
-   ./git-commitlint/install.sh            # current repository only
-   ./git-commitlint/install.sh --global   # all repositories
-   ```
-
-   Once enabled, every `git commit` validates the commit message using the rules in [`.commitlintrc`](.commitlintrc) at the repository root. See the [commit lint documentation](git-commitlint/README.md) for mechanics and exceptions.
-
-3. **Install dependencies as needed** — most skills use only the standard library; those needing external packages provide install commands in their `SKILL.md`. Currently only one:
-
-   ```bash
-   python -m pip install -r ./reset-yinxiangbiji-updatedtime/scripts/requirements.txt
-   ```
-
-4. **Verify** — run `./git-commitlint/bin/commitlint status` to confirm the hook is installed; then run `python junction-skill-repository/scripts/link_skills.py --dry-run` (or ask "verify each local skill matches the repository") to confirm each skill's link status matches expectations.
-
-## Extensions
-
-### Tools
-
-- **Git commit message lint** — Conventional Commits commit message validation hook: POSIX sh, zero dependencies, works globally or per repository, supports chaining existing repository hooks and CI range validation. (Platform: cross-platform; docs: [git-commitlint](git-commitlint/README.md))
-
-### Skills
-
-**Infrastructure**
-
-- **Link Skill Repository** — links repository skill directories into local skills directories with NTFS junctions for a single source of truth; supports linking selected skills only, dry-run, force overwrite, disabling a single skill with `junction_disabled: true`, automatic dangling link cleanup, and per-item verification. (Platform: Windows, symlink fallback elsewhere; docs: [junction-skill-repository](junction-skill-repository/SKILL.md))
-- **Sync Model Config** — normalizes WorkBuddy / CodeBuddy `models.json` into a single physical file `wordbuddy-models.json` in cloud storage, symlinks both client paths to it, and sets up a scheduled task to heal broken links and structure (every 3 minutes, S4U without a window). (Platform: Windows; docs: [sync-model-config](sync-model-config/SKILL.md))
-- **Sync Terminal Proxy** — syncs the Windows system proxy to Git Bash, MSYS2, PowerShell 7, VS Code, Git and GitHub: each Shell / `pwsh` reads the registry at startup and exports proxy variables, child sessions refresh automatically, and stale values are cleared when the proxy is turned off; removes hardcoded stale proxy keys from VS Code integrated terminals; maintains a managed `http.proxy` block in `~/.gitconfig` and a managed `github.com` `ProxyCommand` block in `~/.ssh/config` (using Git's bundled `connect.exe` for HTTP/SOCKS proxies), preserves manual proxy settings, and supports dry-run, status checks, uninstall, and backups. (Platform: Windows; docs: [sync-terminal-proxy](sync-terminal-proxy/SKILL.md))
-
-**Data correction**
-
-- **Reset Evernote Note Updated Time** — scans notes where `updated ≠ created` and batch-aligns them to the creation time, writing a rollback log per note; aborts if the server does not keep the specified value. (Platform: cross-platform; docs: [reset-yinxiangbiji-updatedtime](reset-yinxiangbiji-updatedtime/SKILL.md))
-
-**Usage and balances**
-
-- **AI Model Usage** — one command for usage and balances across WorkBuddy, DeepSeek, Kimi and MiniMax with numbers matching each web console: WorkBuddy available / total credits broken down into plan base / bonus / top-up / platform reward, DeepSeek topped-up balance, granted balance, total cost and period cost / API requests / tokens, Kimi available balance (topped-up + granted), today's cost, total cost and period cost (raw API amounts in 1/100000 CNY, converted to CNY as on the console; today's cost is listed before total cost), MiniMax plan quotas (5-hour and weekly limits as used percentage with reset countdown, bonus video quota), credit balance and buckets, daily LLM tokens and cache hit rate; drives the local Edge/Chrome via `playwright-core` to reuse the web login state and calls the same APIs from inside the page; supports `--period` (today / 7d / 30d; DeepSeek and Kimi also accept yesterday / thisMonth / lastMonth), `--json` and login state management (`status` / `login` / `logout`). (Platform: cross-platform, requires Chrome or Edge and a desktop session; docs: [ai-model-usage](ai-model-usage/SKILL.md))
-
-**Reports and writing**
-
-- **Taleb's Map of Ideas** — weaves Taleb's seven Chinese-edition books into one chain of thought (five-step convergence → seven-book progression route → viewpoints and arguments from the seven translations → full-chain convergence); outputs a self-contained responsive HTML file, optionally exports a WeChat inline version. (Platform: cross-platform; docs: [taleb-mind-map](taleb-mind-map/SKILL.md))
-- **AI Model Selection** — generates or quarterly updates the "AI Model Selection Report": compares capability, pricing, and use cases of major Chinese models, outputting a single-file HTML with capability / cost / long-context charts, a price table, scenario cards, three-tier routing, and sources. (Platform: cross-platform; docs: [ai-model-selection](ai-model-selection/SKILL.md))
-- **AI Industry Trends** — generates AI industry trends reports (last month / last N days / custom range); four-dimension weighted scoring with dedup keeping up to 64 items, outputting a responsive single-file HTML with sector distribution and key timeline points. (Platform: cross-platform; docs: [ai-industry-trends](ai-industry-trends/SKILL.md))
-- **Business & Finance Brief** — generates daily / weekly / monthly / last N days / custom range business and finance briefs; four-dimension weighted scoring with dedup keeping up to 64 items, outputting a responsive single-file HTML with China and US market charts, machine-validated before delivery. (Platform: cross-platform; docs: [business-finance-brief](business-finance-brief/SKILL.md))
-- **A-Share Review** — generates a same-day A-share closing review: verdict first, then seven sections (market overview / themes / capital flows / technicals / drivers & calendar / outlook / sources & definitions), with offline ECharts charts, chart/table toggles, a sticky top section nav, and red-up/green-down colors; machine-validated before delivery. (Platform: cross-platform; docs: [a-share-review](a-share-review/SKILL.md))
-
-> The "docs" link at the end of each item always points to that extension's documentation: tools to `README.md`, skills to `SKILL.md`. For skill usage and boundaries, the respective `SKILL.md` is authoritative; this page is only an index.
-
-### Connectors
-
-None yet. After connecting one, add a bullet item with "Connector / Description / Platform / Docs" and update the count at the top.
-
-## Conventions
-
-- **Source only in the repository**: templates, scripts, references, and examples in `assets/` belong in the repository; generated reports, screenshots, and temporary exports are deliverables. Product directories are ignored by skill-level `.gitignore` files (e.g. `reset-yinxiangbiji-updatedtime/out/`); do not commit them.
-- **No secrets in the repository**: `sync-model-config` places `wordbuddy-models.json` containing `apiKey` in the cloud sync folder, and local backups under `~\.workbuddy\sync\backup\` are also plaintext; make sure your cloud account and sharing settings are trusted, and never commit these files. `ai-model-usage` keeps the platform login state it reuses under the local `~/.ai-model-usage/browser-profile` only — it is never written into the skill folder, and cookie / localStorage contents must not be pasted into the repository or chat.
-- **Prefer machine validation**: report deliverables should be **self-contained single-file HTML**; run each skill's validation script before delivery. The commit lint hook only validates commit messages and does not replace content validation.
-- **No hardcoded proxy addresses**: `sync-terminal-proxy` maintains startup files, PowerShell 7 profile, `~/.gitconfig`, and `~/.ssh/config` with `# >>> sync-terminal-proxy: <tag> >>>` managed blocks, backing up original files to `%USERPROFILE%\.sync-terminal-proxy\backup\` before changes; Shell / PowerShell read the registry at each startup, while Git and GitHub managed blocks are written at sync time from the current system proxy (re-run sync after switching proxies); VS Code only cleans proxy keys in `terminal.integrated.env.windows` and never modifies a user's explicit `http.proxy` (warns only); manual `http.proxy` in `~/.gitconfig` and `ProxyCommand`/`ProxyJump` applying to `github.com` in `~/.ssh/config` are likewise preserved with a warning only.
-
-## Commit convention
-
-- **Tool**: [git-commitlint](git-commitlint/README.md), following [Conventional Commits](https://www.conventionalcommits.org/).
-- **Message language and granularity**: see the FAQ in [git-commitlint](git-commitlint/README.md).
-- **Temporary skip**: `COMMITLINT_SKIP=1 git commit ...` skips message validation only; `--no-verify` skips all hooks and is for emergencies only.
-- **Manual check**: `echo 'feat(api): add endpoint' | ./git-commitlint/bin/commitlint check -` validates format without committing.
-
-### Versioning
-
-The `version` field in `SKILL.md` frontmatter is the single source of skill version and does not follow repository tags. Bump it when changing behavior:
-
-- **patch**: wording clarifications, typos, non-executing comments
-- **minor**: new capabilities, parameters, branches
-- **major**: output structure, file layout, or invocation changes
-
-## Adding a skill
-
-1. Create `<skill-name>/` at the repository root with at least a `SKILL.md`. Frontmatter `name` must match the directory name, with `version`, `display_name`, `description` filled in (recommended: also `description_en` with trigger words; add `examples_zh` / `examples_en` when there are fixed phrases).
-2. Place resources by purpose in `assets/`, `references/`, and `scripts/`; scripts must run standalone inside the skill directory. Add a skill-level `.gitignore` if there is a product directory.
-3. Update three places in this README and the Chinese version `README_CN.md`: the count at the top, the corresponding skill list, and the directory structure.
-4. Use "Link Skill Repository" with `--only <new-skill> --dry-run` first, then link and verify item by item after confirming.
-5. Commit as `feat(<skill>): ...`; the first version starts at `version: 1.0.0`.
-
-## Rollback and uninstall
-
-- **Unlink a skill**: add `junction_disabled: true` to the skill's `SKILL.md` frontmatter and re-sync (removes the local link automatically), or remove the local link manually with `rmdir`; dangling links are cleaned up automatically during sync. (Source: [junction-skill-repository](junction-skill-repository/SKILL.md))
-- **Restore two independent configs**: run `sync-model-config\scripts\uninstall_models_sync.ps1` as administrator (add `-ConfigPath "<config>"` if config is not in the default location) to remove the task and restore two separate `models.json` files. (Source: [sync-model-config](sync-model-config/SKILL.md))
-- **Remove terminal proxy sync**: run `sync-terminal-proxy\scripts\sync_terminal_proxy.ps1 -Uninstall` (add `-DryRun` to preview), removing managed blocks (including `~/.gitconfig`, `~/.ssh/config`) and scripts generated by this skill; VS Code proxy keys already cleaned are not rolled back and can be restored manually from `%USERPROFILE%\.sync-terminal-proxy\backup\`. (Source: [sync-terminal-proxy](sync-terminal-proxy/SKILL.md))
-- **Undo batch timestamp changes**: write original values back from `rollback_*.csv` in the skill's `out/` directory. (Source: [reset-yinxiangbiji-updatedtime](reset-yinxiangbiji-updatedtime/SKILL.md))
-- **Remove commit hooks**: `./git-commitlint/bin/commitlint uninstall` (add `--global` for global). (Source: [git-commitlint](git-commitlint/README.md))
-
-## FAQ
-
-- **Edited a skill but the client shows no change**: local skills may be junctions or older copied duplicates; restart the client to rescan if needed
-- **A skill is missing from local skills**: check whether its `SKILL.md` frontmatter has `junction_disabled: true` (disabled items are not linked); set it back to `false` and rerun `link_skills.py`
-- **All skills stopped working**: the repository was moved or renamed; rerun `install.sh` and `link_skills.py`
-- **Commit rejected with "type not in allowlist"**: `CL_TYPES` in the root `.commitlintrc`; `commitlint config` prints the effective rules
-- **Commit hook never runs**: `git config --get core.hooksPath`; if the repository sets a repository-level `core.hooksPath` (e.g. husky), its config takes precedence
-- **`models.json` becomes a regular file again**: the app writes config via "temp file + rename"; the guard task self-heals within 3 minutes, which is expected
-- **Sync model config says `wordbuddy-models.json` not found**: confirm OneDrive is signed in and synced; auto-detection only checks `%USERPROFILE%\OneDrive` and `D:\OneDrive`. If still missing, pass `-TargetPath` / `-Path` explicitly; do not create a new file or change directories on your own
-- **Terminal proxy env vars are stale after changing the proxy port**: already-open terminals do not refresh automatically; open a new terminal, or reload in the current session: Git Bash `. ~/.system-proxy.sh`, MSYS2 `. /etc/profile.d/zz-system-proxy.sh`, PowerShell 7 `. $PROFILE.CurrentUserAllHosts`; VS Code integrated terminals need reopening. Run `sync_terminal_proxy.ps1 -Status` to check each target
-- **Git or GitHub SSH still uses the old address after changing the proxy port**: Git and SSH do not run startup scripts; rerun `sync_terminal_proxy.ps1` to refresh managed blocks in `~/.gitconfig` and `~/.ssh/config`; `-Status` reports `[DRIFT] Git` / `[DRIFT] GitHub`; if manual `http.proxy` or `ProxyCommand`/`ProxyJump` applying to `github.com` exists, the skill only warns and does not take over
-- **VS Code still does not follow the system proxy**: first check whether `settings.json` / `profiles\*\settings.json` explicitly sets `http.proxy` (the skill only warns, never modifies; clear it); then confirm integrated terminal proxy keys were not written back, run `sync_terminal_proxy.ps1 -DryRun` to preview or `-Status` to check drift
-- **System proxy uses PAC auto-configuration**: Shell and PowerShell 7 only keep `SYSTEM_PROXY_PAC` for reference and do not expand PAC rules; tools relying on PAC routing should use a PAC-capable proxy client or manual configuration
-
-## Directory structure
-
+# 确认无误后全量链接
+python link-skill-repository/scripts/link_skills.py
 ```
+
+> **仓库路径约定**：脚本自动定位仓库时，仅检查 `%USERPROFILE%\OneDrive\workbuddy-extensions` 与 `D:\OneDrive\workbuddy-extensions`（须直接包含 `.git` 目录）。仓库位于其他路径时，必须通过 `--repo <仓库路径>` 显式指定。
+
+常用选项与机制：
+
+- `--repo <路径>`：指定源码仓库根目录；`--skills-dir <路径>`：指定本地技能目录（CodeBuddy 用户可设为 `~/.codebuddy/skills`）。
+- `--only <名称...>`：仅处理指定技能，支持空格/逗号分隔及 `*`、`?` 通配符；未命中任何技能时报错退出且不改动文件。
+- `--force`：当本地同名实体目录与仓库内容不一致时强制覆盖（覆盖前默认自动备份至 `~/.workbuddy/.skills-backup-<时间戳>`）。
+- **按需排除与自动清理**：在技能 `SKILL.md` 的 frontmatter 中设置 `link_disabled: true`，重新同步时不会创建该技能链接，并会移除已存在的本地链接；指向本仓库但目标已消失的失效链接会在每次同步时自动清理。
+
+详见 [link-skill-repository/SKILL.md](link-skill-repository/SKILL.md)。
+
+### 2. 启用提交信息检查
+
+在仓库根目录执行一次安装脚本（通过设置 `core.hooksPath` 生效）：
+
+```bash
+# 仅对当前仓库生效
+./git-commitlint/install.sh
+
+# 对当前用户所有仓库全局生效
+./git-commitlint/install.sh --global
+```
+
+仓库根目录的 [`.commitlintrc`](.commitlintrc) 定义了本仓库的校验规则，核心约束如下：
+
+- **格式**：遵循 Conventional Commits（`type(scope)!: subject`），允许的 `type` 为 `feat fix docs style refactor perf test build ci chore revert`。
+- **首行**：长度不超过 72 个字符（按 UTF-8 字符计，非字节数），结尾不加 `.` 或 `。`。
+- **正文**：标题与正文之间须保留空行；自动放行 `Merge`、`Revert`、`fixup!`、`squash!`、`Initial commit` 等系统生成提交。
+
+规则加载优先级（后者覆盖前者）：内置默认值 → `~/.commitlintrc` → `<仓库>/.commitlintrc` → `$COMMITLINT_CONFIG` 指定的文件。
+
+> **注意**：`install.sh` 写入的是绝对路径，移动或重命名本仓库后需重新运行 `install.sh`。
+
+### 3. 验证安装
+
+```bash
+# 检查 commitlint 钩子挂载状态
+./git-commitlint/bin/commitlint status
+
+# 不提交直接校验一条提交信息格式
+echo 'feat(link-skill-repository): support custom target dir' | ./git-commitlint/bin/commitlint check -
+
+# 预演技能链接状态，确认本地与仓库一致
+python link-skill-repository/scripts/link_skills.py --dry-run
+```
+
+## 扩展列表
+
+| 类型 | 名称 | 功能简介 | 运行平台 | 文档 |
+| --- | --- | --- | --- | --- |
+| 工具 | Git 提交信息检查 | 纯 POSIX sh 实现的 Conventional Commits 校验钩子，零第三方运行时；支持全局或单仓库启用、`.commitlintrc` 自定义规则、透传已有仓库钩子及 CI 区间检查 | 跨平台（需 POSIX sh） | [README](git-commitlint/README.md) |
+| 技能 | 链接技能仓库（Link Skill Repository） | 将仓库技能以 NTFS 目录链接挂载到本地技能目录，保证单一数据源；支持 `--only` 指定技能、`--dry-run` 预演、`link_disabled` 排除、失效链接自动清理与覆盖前备份 | Windows（NTFS）；其他平台回退符号链接 | [SKILL.md](link-skill-repository/SKILL.md) |
+| 技能 | AI 模型用量（AI Model Usage） | 查询 WorkBuddy、DeepSeek、Kimi、MiniMax 的账户用量与余额，结果与网页控制台一致；复用本机浏览器登录态调用网页同款接口；支持周期筛选、`--json` 输出及登录态管理（`status` / `login` / `logout`） | 跨平台（需 Edge/Chrome，登录需桌面会话） | [SKILL.md](ai-model-usage/SKILL.md) |
+| 技能 | 商业财经简报（Business & Finance Brief） | 生成日报、周报、月报、滚动近 N 日或自定义区间的商业财经简报；四维加权评分去重（最多 64 条），附中美市场行情图表，输出经机器校验的单文件响应式 HTML | 跨平台 | [SKILL.md](business-finance-brief/SKILL.md) |
+
+> 各技能的具体触发条件、命令参数与边界以对应的 `SKILL.md` 为准，本表仅作索引。
+
+## 开发约定
+
+- **单一数据源**：模板、脚本与参考资料均在仓库内修改，不要直接编辑本地挂载目录中的副本（链接场景下二者本是同一文件）。生成的报告、截图与临时导出文件属于交付物，不应提交进仓库。
+- **敏感信息不入库**：严禁提交 API Key、Cookie 或登录态数据。`ai-model-usage` 复用的浏览器配置独立保存在仓库之外的 `~/.ai-model-usage/browser-profile`，不要将其内容复制到仓库或对话中。
+- **提交信息规范**：遵循 Conventional Commits。提交信息语言按以下顺序确定：用户明确指定 → 最近三条提交的主要语言 → 默认英文。临时跳过信息校验可用 `COMMITLINT_SKIP=1 git commit ...`（仅跳过信息检查）；`--no-verify` 会跳过全部 Git 钩子，仅限紧急情况使用。
+- **技能版本号**：以 `SKILL.md` frontmatter 中的 `version` 字段为唯一版本来源（不随仓库 Tag 变化），按语义化版本递增：
+  - `patch`：文案澄清、错别字、非执行性注释修改；
+  - `minor`：新增能力、参数或分支逻辑；
+  - `major`：输出结构、目录布局或调用方式发生不兼容变更。
+- **新增技能流程**：
+  1. 在仓库根目录创建 `<skill-name>/SKILL.md`，frontmatter 中 `name` 必须与目录名一致，并填写 `version`（首个版本为 `1.0.0`）、`display_name`、`description`（建议补充 `description_en` 及触发词）。
+  2. 静态资源、参考资料与脚本分别放入 `assets/`、`references/`、`scripts/`，确保脚本可在技能目录内独立运行。
+  3. 同步更新本文件中的技能总数、[扩展列表](#扩展列表)表格与[目录结构](#目录结构)。
+  4. 先运行 `python link-skill-repository/scripts/link_skills.py --only <skill-name> --dry-run` 预演，确认无误后挂载并以 `feat(<skill-name>): ...` 提交。
+
+## 常见问题
+
+- **修改技能后客户端未生效**：确认本地技能是链接而非历史遗留的独立副本（`--dry-run` 会提示差异），必要时重启客户端以重新扫描技能目录。
+- **某个技能未被链接**：检查其 `SKILL.md` frontmatter 是否设置了 `link_disabled: true`；改回 `false`（或删除该字段）后重新同步即可。
+- **移动仓库后提交检查失效**：`core.hooksPath` 记录的是绝对路径，在新位置重跑 `./git-commitlint/install.sh` 即可恢复。
+- **提交被提示 `type` 不在允许列表**：本仓库允许的 `type` 以 `.commitlintrc` 中的 `CL_TYPES` 为准（不含 `update`），可运行 `./git-commitlint/bin/commitlint config` 查看当前生效的全部规则。
+
+## 目录结构
+
+```text
 .
-├── .commitlintrc                       # Commit message rules, effective per repo
-├── .gitignore
-├── LICENSE
-├── README.md                           # English README
-├── README_CN.md                        # Chinese README
-├── ai-model-usage/                     # AI model usage
-├── business-finance-brief/             # Business & finance brief
-├── git-commitlint/                     # Commit message lint
-├── junction-skill-repository/          # Link skill repository
-├── ai-industry-trends/                 # AI industry trends
-├── a-share-review/                     # A-Share review
-├── ai-model-selection/                 # AI model selection
-├── reset-yinxiangbiji-updatedtime/     # Reset Evernote updated time
-├── sync-model-config/                  # Sync model config
-├── sync-terminal-proxy/                # Sync terminal proxy
-└── taleb-mind-map/                     # Taleb's map of ideas
+├── .commitlintrc                # 本仓库提交信息校验规则
+├── .gitignore                   # Git 忽略规则
+├── LICENSE                      # MIT 许可证
+├── README.md                    # 项目说明（本文件）
+├── ai-model-usage/              # AI 模型用量与余额查询技能
+├── business-finance-brief/      # 商业财经简报生成技能
+├── git-commitlint/              # 提交信息检查工具（POSIX sh）
+└── link-skill-repository/       # 本地技能目录链接同步技能
 ```
 
-## License
+## 许可证
 
-MIT, see [LICENSE](LICENSE). A separate MIT license copy is included in `git-commitlint/` for standalone distribution of that tool.
+本项目采用 [MIT](LICENSE) 许可证。

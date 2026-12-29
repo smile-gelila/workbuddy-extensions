@@ -50,7 +50,7 @@ def make_dangling_link(skills_dir: Path, name: str, target_parent: Path) -> Path
     (target / "SKILL.md").write_text("---\nname: gone\n---\n", encoding="utf-8")
     link = skills_dir / name
     link_skills.create_link(link, target, False)
-    # 删掉目标目录：链接保留但目标已不存在（Junction 指向不存在目录也是悬空）。
+    # 删掉目标目录：链接保留但目标已不存在（Link 指向不存在目录也是悬空）。
     (target / "SKILL.md").unlink()
     target.rmdir()
     return link
@@ -406,7 +406,7 @@ class VersionAndRollbackTests(unittest.TestCase):
             self.assertTrue((dest / "local.txt").exists())
             self.assertIn("回滚", out)
 
-    @unittest.skipUnless(link_skills.IS_WIN, "Junction 回滚场景仅 Windows 适用")
+    @unittest.skipUnless(link_skills.IS_WIN, "Link 回滚场景仅 Windows 适用")
     def test_relink_rolls_back_when_create_fails(self):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
@@ -439,17 +439,17 @@ class VersionAndRollbackTests(unittest.TestCase):
 
 
 class FrontmatterFlagTests(unittest.TestCase):
-    def test_junction_disabled_values(self):
+    def test_link_disabled_values(self):
         cases = [
-            ("junction_disabled: true\n", True),
-            ("junction_disabled: TRUE\n", True),
-            ("junction_disabled: 'true'\n", True),
-            ('junction_disabled: "True"\n', True),
-            ("junction_disabled: true  # 注释\n", True),
-            ("junction_disabled: false\n", False),
-            ("junction_disabled:\n", False),
+            ("link_disabled: true\n", True),
+            ("link_disabled: TRUE\n", True),
+            ("link_disabled: 'true'\n", True),
+            ('link_disabled: "True"\n', True),
+            ("link_disabled: true  # 注释\n", True),
+            ("link_disabled: false\n", False),
+            ("link_disabled:\n", False),
             ("", False),
-            ("junction_disabled: maybe\n", None),
+            ("link_disabled: maybe\n", None),
         ]
         for extra, expected in cases:
             with tempfile.TemporaryDirectory() as td:
@@ -458,35 +458,35 @@ class FrontmatterFlagTests(unittest.TestCase):
                 (skill / "SKILL.md").write_text(
                     f"---\nname: demo\n{extra}---\nbody\n", encoding="utf-8"
                 )
-                self.assertEqual(link_skills.junction_disabled(skill), expected, extra)
+                self.assertEqual(link_skills.link_disabled(skill), expected, extra)
 
     def test_unclosed_frontmatter_returns_empty(self):
         with tempfile.TemporaryDirectory() as td:
             skill = Path(td) / "demo"
             skill.mkdir()
             (skill / "SKILL.md").write_text(
-                "---\nname: demo\nbody line\njunction_disabled: true\n", encoding="utf-8"
+                "---\nname: demo\nbody line\nlink_disabled: true\n", encoding="utf-8"
             )
             self.assertEqual(link_skills.read_frontmatter(skill), {})
-            self.assertFalse(link_skills.junction_disabled(skill))
+            self.assertFalse(link_skills.link_disabled(skill))
 
-    def test_quoted_junction_enabled_is_not_confused(self):
+    def test_quoted_link_enabled_is_not_confused(self):
         with tempfile.TemporaryDirectory() as td:
             skill = Path(td) / "demo"
             skill.mkdir()
             (skill / "SKILL.md").write_text(
-                "---\nname: demo\ndescription: \"junction_disabled: true\"\n---\nbody\n",
+                "---\nname: demo\ndescription: \"link_disabled: true\"\n---\nbody\n",
                 encoding="utf-8",
             )
-            self.assertFalse(link_skills.junction_disabled(skill))
+            self.assertFalse(link_skills.link_disabled(skill))
 
 
-class JunctionDisabledTests(unittest.TestCase):
+class LinkDisabledTests(unittest.TestCase):
     def test_disabled_skill_is_not_linked(self):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             repo = make_repo(base)
-            make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            make_skill(repo, "off-skill", extra="link_disabled: true\n")
             skills_dir = base / "skills"
             skills_dir.mkdir()
             code, out, err = run_main(
@@ -503,7 +503,7 @@ class JunctionDisabledTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             repo = make_repo(base)
-            skill = make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            skill = make_skill(repo, "off-skill", extra="link_disabled: true\n")
             (skill / "keep.txt").write_text("repo content", encoding="utf-8")
             skills_dir = base / "skills"
             skills_dir.mkdir()
@@ -515,17 +515,17 @@ class JunctionDisabledTests(unittest.TestCase):
                 ["prog", "--repo", str(repo), "--skills-dir", str(skills_dir)]
             )
             self.assertEqual(code, 0, (out, err))
-            self.assertFalse(os.path.lexists(dest), "已禁用的 junction 应被移除")
+            self.assertFalse(os.path.lexists(dest), "已禁用的 link 应被移除")
             self.assertTrue((skill / "keep.txt").exists(), "移除链接不能动仓库内容")
             self.assertIn("DROP", out)
-            self.assertIn("已移除本地 Junction 链接", out)
+            self.assertIn("已移除本地 Link 链接", out)
             self.assertIn("移除链接 1", out)
 
     def test_disabled_skill_dry_run_does_not_remove_link(self):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             repo = make_repo(base)
-            skill = make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            skill = make_skill(repo, "off-skill", extra="link_disabled: true\n")
             skills_dir = base / "skills"
             skills_dir.mkdir()
             dest = skills_dir / "off-skill"
@@ -542,7 +542,7 @@ class JunctionDisabledTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             repo = make_repo(base)
-            make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            make_skill(repo, "off-skill", extra="link_disabled: true\n")
             skills_dir = base / "skills"
             dest = skills_dir / "off-skill"
             dest.mkdir(parents=True)
@@ -560,7 +560,7 @@ class JunctionDisabledTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             repo = make_repo(base)
-            make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            make_skill(repo, "off-skill", extra="link_disabled: true\n")
             skills_dir = base / "skills"
             skills_dir.mkdir()
             dest = skills_dir / "off-skill"
@@ -577,7 +577,7 @@ class JunctionDisabledTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             repo = make_repo(base)
-            make_skill(repo, "off-skill", extra="junction_disabled: true\n")
+            make_skill(repo, "off-skill", extra="link_disabled: true\n")
             skills_dir = base / "skills"
             skills_dir.mkdir()
             outside = base / "outside-target"
@@ -597,7 +597,7 @@ class JunctionDisabledTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             repo = make_repo(base)
-            skill = make_skill(repo, "demo-skill", extra="junction_disabled: maybe\n")
+            skill = make_skill(repo, "demo-skill", extra="link_disabled: maybe\n")
             skills_dir = base / "skills"
             skills_dir.mkdir()
             code, out, err = run_main(

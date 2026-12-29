@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把源码仓库中的 WorkBuddy 技能文件夹 Junction 到 ~/.workbuddy/skills。
+"""把源码仓库中的 WorkBuddy 技能文件夹 Link 到 ~/.workbuddy/skills。
 
 只处理「含 SKILL.md 的目录」，其余目录（工具包、文档、CI 脚本）一律忽略。
-已存在的同名实体目录会先比对内容、备份、再替换为 Junction；
+已存在的同名实体目录会先比对内容、备份、再替换为 Link；
 内容与仓库不一致时默认跳过，需显式 --force 才覆盖，避免丢失本地改动。
 --only 可指定目标技能（名字 / 逗号分隔 / * ? 通配），只处理这几项；一个都没命中即退出 2。
 
-frontmatter 的 junction_disabled: true 会禁用该技能的 junction：
+frontmatter 的 link_disabled: true 会禁用该技能的 link：
 不创建链接；若本地已是指向本仓库的链接，则移除该链接（不动仓库内容）。
 skills 目录下指向本仓库但目标已消失的失效链接，执行时自动清理（--prune 保留兼容）。
 
-Windows 专用 Junction（mklink /J，无需管理员权限）；非 Windows 退化为符号链接。
+Windows 专用 Link（mklink /J，无需管理员权限）；非 Windows 退化为符号链接。
 """
 
 from __future__ import annotations
@@ -127,9 +127,9 @@ def resolve_repo(explicit: str | None) -> Path:
 
 
 def is_reparse_point(path: Path) -> bool:
-    """Junction 与符号链接在 Windows 上都是重解析点；os.path.islink 对 Junction 返回 False。
+    """Link 与符号链接在 Windows 上都是重解析点；os.path.islink 对 Link 返回 False。
 
-    取不到属性时回退到 is_symlink（POSIX 场景无法探测 Junction）；读不到目标的链接由调用方跳过。
+    取不到属性时回退到 is_symlink（POSIX 场景无法探测 Link）；读不到目标的链接由调用方跳过。
     """
     if not IS_WIN:
         return path.is_symlink()
@@ -192,11 +192,11 @@ def unique_path(base: Path) -> Path:
 
 def staging_path_for(dest: Path) -> Path:
     """为 --no-backup 找一个不冲突的暂存路径，便于 create_link 失败时原样移回。"""
-    return unique_path(dest.parent / f".{dest.name}.junction-staging")
+    return unique_path(dest.parent / f".{dest.name}.link-staging")
 
 
 def create_link(dest: Path, target: Path, dry_run: bool) -> str:
-    """创建 Junction（Windows）或符号链接（其他平台）。返回人类可读说明。"""
+    """创建 Link（Windows）或符号链接（其他平台）。返回人类可读说明。"""
     if dry_run:
         return "DRY-RUN 将创建链接"
     if IS_WIN:
@@ -209,7 +209,7 @@ def create_link(dest: Path, target: Path, dry_run: bool) -> str:
         )
         if proc.returncode != 0:
             raise OSError((proc.stdout or "") + (proc.stderr or ""))
-        return "已创建 Junction"
+        return "已创建 Link"
     os.symlink(str(target), str(dest), target_is_directory=True)
     return "已创建符号链接"
 
@@ -229,7 +229,7 @@ def remove_link(path: Path) -> bool:
         return True
     except OSError:
         pass
-    # 兜底：按链接删除（rmdir 对 Junction 一般已足够）
+    # 兜底：按链接删除（rmdir 对 Link 一般已足够）
     try:
         proc = subprocess.run(win_cmdline(f'rmdir "{path}"'), capture_output=True)
         if proc.returncode == 0:
@@ -384,9 +384,9 @@ def frontmatter_name(skill_dir: Path) -> str | None:
     return read_frontmatter(skill_dir).get("name")
 
 
-def junction_disabled(skill_dir: Path) -> bool | None:
-    """读取 junction_disabled 开关：True=禁用，False=未禁用，None=值无法识别。"""
-    raw = read_frontmatter(skill_dir).get("junction_disabled")
+def link_disabled(skill_dir: Path) -> bool | None:
+    """读取 link_disabled 开关：True=禁用，False=未禁用，None=值无法识别。"""
+    raw = read_frontmatter(skill_dir).get("link_disabled")
     if raw is None:
         return False
     value = raw.strip()
@@ -404,7 +404,7 @@ def junction_disabled(skill_dir: Path) -> bool | None:
 
 # ---------------------------------------------------------------- 主流程
 def main() -> int:
-    ap = argparse.ArgumentParser(description="把仓库技能文件夹 Junction 到 WorkBuddy 本地 skills 目录")
+    ap = argparse.ArgumentParser(description="把仓库技能文件夹 Link 到 WorkBuddy 本地 skills 目录")
     ap.add_argument("--version", action="version", version=__version__, help="显示版本号并退出")
     ap.add_argument("--repo", help="源码仓库根目录（默认只查 %%USERPROFILE%%\\OneDrive 与 D:\\OneDrive 下的 workbuddy-extensions，且需含 .git 子文件夹）")
     ap.add_argument("--skills-dir", help="本地技能目录（默认 ~/.workbuddy/skills）")
@@ -495,38 +495,38 @@ def main() -> int:
         target = skill
         dest = skills_dir / skill.name
 
-        disabled = junction_disabled(skill)
+        disabled = link_disabled(skill)
         if disabled is None:
-            say("WARN", skill.name, "frontmatter junction_disabled 值无法识别（仅认 true / false），按未禁用处理")
+            say("WARN", skill.name, "frontmatter link_disabled 值无法识别（仅认 true / false），按未禁用处理")
             disabled = False
         if disabled:
             disabled_names.add(skill.name)
             stats["disabled"] += 1
             if not os.path.lexists(dest):
-                say("OFF", skill.name, "frontmatter junction_disabled: true，禁用 junction，不创建链接")
+                say("OFF", skill.name, "frontmatter link_disabled: true，禁用 link，不创建链接")
                 continue
             if not is_reparse_point(dest):
-                say("OFF", skill.name, "frontmatter junction_disabled: true，禁用 junction，保留本地实体目录")
+                say("OFF", skill.name, "frontmatter link_disabled: true，禁用 link，保留本地实体目录")
                 continue
             current = read_link_target(dest)
             if current is None:
-                say("SKIP", skill.name, "已禁用 junction，但无法读取本地旧链接目标，跳过（不会删除）")
+                say("SKIP", skill.name, "已禁用 link，但无法读取本地旧链接目标，跳过（不会删除）")
                 stats["skipped"] += 1
                 continue
             if not is_under(current, repo):
-                say("OFF", skill.name, f"已禁用 junction，本地链接指向仓库外（{current}），未改动")
+                say("OFF", skill.name, f"已禁用 link，本地链接指向仓库外（{current}），未改动")
                 stats["skipped"] += 1
                 continue
             if not args.dry_run and not remove_link(dest):
-                say("FAIL", skill.name, f"已禁用 junction，但本地链接移除失败：{dest}")
+                say("FAIL", skill.name, f"已禁用 link，但本地链接移除失败：{dest}")
                 stats["failed"] += 1
                 failures.append(skill.name)
                 continue
             say(
                 "DROP",
                 skill.name,
-                "frontmatter junction_disabled: true，禁用 junction，"
-                + ("将移除本地链接（预演）" if args.dry_run else "已移除本地 Junction 链接"),
+                "frontmatter link_disabled: true，禁用 link，"
+                + ("将移除本地链接（预演）" if args.dry_run else "已移除本地 Link 链接"),
             )
             stats["unlinked"] += 1
             continue
@@ -691,17 +691,17 @@ def main() -> int:
             dest = skills_dir / skill.name
             if skill.name in disabled_names:
                 if not os.path.lexists(dest):
-                    say("PASS", skill.name, "已禁用 junction，本地无链接")
+                    say("PASS", skill.name, "已禁用 link，本地无链接")
                 elif not is_reparse_point(dest):
-                    say("PASS", skill.name, "已禁用 junction，本地保留实体目录")
+                    say("PASS", skill.name, "已禁用 link，本地保留实体目录")
                 else:
                     current = read_link_target(dest)
                     if current is not None and is_under(current, repo):
-                        say("FAIL", skill.name, "已禁用 junction，但本地仍是指向仓库的链接")
+                        say("FAIL", skill.name, "已禁用 link，但本地仍是指向仓库的链接")
                         bad += 1
                         failures.append(skill.name)
                     else:
-                        say("PASS", skill.name, "已禁用 junction，本地链接不属于本仓库（未改动）")
+                        say("PASS", skill.name, "已禁用 link，本地链接不属于本仓库（未改动）")
                 continue
             if not os.path.lexists(dest):
                 say("FAIL", skill.name, "未形成链接（本地目录不存在）")

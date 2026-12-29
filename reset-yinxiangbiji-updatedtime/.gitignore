@@ -1,7 +1,0 @@
-out/
-__pycache__/
-*.py[cod]
-.venv/
-*.log
-.pytest_cache/
-.mypy_cache/
