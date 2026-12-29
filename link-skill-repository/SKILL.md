@@ -3,298 +3,166 @@ name: link-skill-repository
 version: 1.4.1
 display_name: 链接技能仓库
 display_name_en: Link Skill Repository
-description: "把 OneDrive 数据目录下 workbuddy-extensions 仓库里的 WorkBuddy 技能文件夹，用 NTFS 目录链接（Link）挂载到 ~/.workbuddy/skills，让本地技能目录与 git 仓库保持同一份内容。支持在指令里指定目标技能：单个、多个、逗号分隔或通配符，只挂这几项；不指定时全量同步。仓库定位规则固定：仓库父文件夹只查 %USERPROFILE%\\OneDrive 与 D:\\OneDrive 两处，其下名为 workbuddy-extensions 且直接包含 .git 子文件夹的目录才算仓库，两处都找不到即中断并提示找不到仓库文件夹。只识别含 SKILL.md 的顶层目录（工具包、CI 脚本不算技能）；SKILL.md frontmatter 配置 link_disabled: true 的技能禁用 link，不创建链接并移除其已有的本地链接；本地 skills 目录里指向本仓库但目标已消失的失效链接会自动清理。已存在的同名实体目录先比对内容再备份替换，内容有本地改动时默认拒绝覆盖，支持预演、强制覆盖与逐项校验。当用户要求「把技能 Link/软链/链接到仓库」「skills 目录指向仓库」「仓库技能接入本地」「新技能建好后挂上去生效」「只链接某几个技能 / 指定技能挂载 / 单独挂一个技能」，或需要禁用某技能的 link、核对本地技能与仓库是否一致时使用。"
-description_en: "Link WorkBuddy skill folders from the workbuddy-extensions repo inside the user's OneDrive folder into ~/.workbuddy/skills so the local skills directory and the git repo share one source of truth. Accepts an explicit target list — one skill, several, comma-separated or glob patterns — to link only those; without it the whole repo syncs. Fixed repo resolution: only two parent folders are scanned — %USERPROFILE%\\OneDrive and D:\\OneDrive; the workbuddy-extensions folder that directly contains a .git subfolder is the repo, and when neither location qualifies it aborts with a 'repository folder not found' error. Treats only top-level folders containing SKILL.md as skills (toolkits and CI scripts are ignored). A skill whose SKILL.md frontmatter sets link_disabled: true is excluded: no link is created and any existing local link to it is removed. Dangling links in the skills directory that point into this repo are cleaned up automatically. Existing real folders are diffed by real content and backed up before being replaced; local modifications are never overwritten unless --force is given; dry-run, forced overwrite and per-item verification are supported."
+description: "通过 NTFS 目录链接（mklink /J）将 workbuddy-extensions 仓库中的技能挂载到本地 skills 目录（默认 ~/.workbuddy/skills），使本地技能目录与 git 仓库共享同一文件源。支持全量同步或按名称/通配符指定技能（--only）、只读预演（--dry-run）、带备份的强制覆盖（--force），依据 SKILL.md frontmatter 的 link_disabled 配置启用或移除单技能链接，并自动清理指向本仓库的失效链接。当用户要求把技能 Link/软链/链接到仓库、将 skills 目录指向仓库、挂载新技能或指定技能、仓库迁移后更新链接指向、禁用某技能 link、核对本地与仓库一致性或清理失效链接时使用。"
+description_en: "Links WorkBuddy skills from the workbuddy-extensions repository into the local skills directory (default ~/.workbuddy/skills) via NTFS directory junctions (mklink /J), keeping local skills and the git repo on a single file source. Supports full sync or targeting specific skills by name or glob (--only), read-only previews (--dry-run), forced replacement with backup (--force), per-skill opt-out via link_disabled in SKILL.md frontmatter, and automatic pruning of dangling links pointing into the repo. Use when the user asks to link or symlink skills to the repository, point the skills directory at a repo, mount new or specific skills, update links after moving a repo, disable a skill's link, verify local links against the repo, or clean up broken links."
 examples_zh:
-  - "把仓库里的技能全部 Link 到本地 skills 目录，先预演一遍看看会改什么"
-  - "只链接 business-finance-brief 和 taleb-mind-map 这两个技能"
-  - "把 sync- 开头的技能挂上去，顺便清理失效链接"
-  - "这个技能的 SKILL.md 写了 link_disabled: true，重新同步一下把它的链接去掉"
+  - "把仓库里的技能全部链接到本地 skills 目录，先预演一下会改哪些"
+  - "只把 business-finance-brief 和 link-skill-repository 挂载上去"
+  - "把 ai- 开头的技能链接到本地，顺便清理掉失效链接"
+  - "仓库换到 D 盘了，帮我把本地技能链接全部改到新仓库"
+  - "给这个技能加上 link_disabled: true，重新同步把本地链接移除"
 examples_en:
-  - "Link every skill in the repo into the local skills directory, dry-run first"
-  - "Link only business-finance-brief and taleb-mind-map"
-  - "Link skills starting with sync- and prune dangling links"
-  - "This skill sets link_disabled: true in SKILL.md — re-sync and remove its local link"
+  - "Link all skills from the repo into the local skills folder, dry-run first so I can review the plan"
+  - "Mount only business-finance-brief and link-skill-repository"
+  - "Link skills starting with ai- and clean up any dangling links"
+  - "The repo moved to the D: drive; repoint all my local skill links to the new location"
+  - "Set link_disabled: true on this skill and re-sync to remove its local link"
 agent_created: true
 ---
 
 # 链接技能仓库
 
-> **路径约定**：下文命令里的 `$SKILL_DIR` 指本 skill 所在目录（即包含本 `SKILL.md` 的 `link-skill-repository` 文件夹）。示例均为 **PowerShell（Windows）**，执行前先设置：
+> **路径约定**：`$SKILL_DIR` 为本技能所在目录（包含本 `SKILL.md` 的 `link-skill-repository` 文件夹）。以下示例为 PowerShell（Windows），先执行：
 >
 > ```powershell
 > $SKILL_DIR = "$env:USERPROFILE\.workbuddy\skills\link-skill-repository"
 > ```
 >
-> Git Bash 下把 `python "$SKILL_DIR\scripts\..."` 写成 `python "$SKILL_DIR/scripts/..."` 即可，语义不变。
+> Git Bash 中将路径分隔符 `\` 改为 `/` 即可。
 
-## 用途
+## 概述
 
-解决「技能改在哪、版本怎么管」：默认 `~/.workbuddy/skills` 是独立副本，与源码仓库各存一份，改一处另一处就落后。本技能用 **NTFS 目录链接（Link）** 把本地每个技能目录指向仓库里的同名目录：
+将 `~/.workbuddy/skills` 下的技能目录替换为指向仓库同名目录的 NTFS 链接（`mklink /J`，无需管理员权限、支持跨盘），使改动直接落在 git 仓库中，避免本地副本与仓库分叉。WorkBuddy 可透明读取链接下的 `SKILL.md`。非 Windows 平台自动改用符号链接。
 
-- **单一真相源**：只有一份文件，改动直接落在仓库，可 diff、可 commit、可回溯。
-- **对上层透明**：WorkBuddy 扫描 skills 目录照常读到 `SKILL.md`，无需额外配置。
-- **无需管理员权限**：`mklink /J` 即可创建，且支持跨盘（C: → D: 是常态）。
-- **按需豁免**：技能可在 `SKILL.md` frontmatter 写 `link_disabled: true` 退出链接；已建的链接会被移除。
-- **自动自愈**：指向本仓库但目标已消失的悬空链接，每次同步自动清理。
+- **适用**：批量或按名单挂载仓库技能、仓库路径变更后批量改指向、核对链接一致性、按配置豁免或恢复单个技能、清理失效链接。
+- **不适用**：仅需复制或离线分发技能（应打包 zip）、处理不含 `SKILL.md` 的非技能目录。
+- **环境要求**：仓库与本地 `skills` 目录均位于本地 NTFS 卷（网络盘、FAT32/exFAT 不支持）；仓库放在 OneDrive 时建议设为「始终保留在此设备上」，避免云端占位文件导致读取或 git 状态异常。
 
-## 指令选项
+## 核心规则
 
-按用户说法落到下表一种；指定了目标技能就**只处理这几项**，不会顺带全量同步。
+### 1. 仓库定位
 
-| 选项 | 用户怎么说 | 命令 |
-|---|---|---|
-| 全量同步（默认） | 「技能全部挂上去」「重跑一遍对齐」 | 不带参数 |
-| **指定目标技能** | 「只链接 X」「把 A、B 挂上」「X 开头的技能」「单独挂一下这个技能」 | `--only X Y`、`--only "sync-*"` |
-| 预演 | 「先看看会改什么」「别动文件，给个计划」 | `--dry-run` |
-| 强制覆盖 | 「本地那份不要了」「确认丢弃本地改动」 | `--force` |
-| 禁用某技能的 link | 「这个技能不要链接」「给它加上 `link_disabled: true`」 | 在 `SKILL.md` frontmatter 写 `link_disabled: true` 后重新同步，无需额外参数 |
-| 清理失效链接 | 「清掉失效链接」「仓库删了的技能本地还留着」 | 默认自动执行；`--prune` 保留兼容 |
+优先级：`--repo` → 环境变量（`WORKBUDDY_SKILLS_REPO` / `WORKBUDDY_EXTENSIONS_REPO`）→ 固定路径自动查找。
 
-**指定目标技能（`--only`）的解析规则**（全部大小写不敏感）：
+- **自动查找**：仅检查 `%USERPROFILE%\OneDrive` 与 `D:\OneDrive` 两个父目录，要求其下目录名严格为 `workbuddy-extensions` 且直接包含 `.git` **子文件夹**，取首个命中项。不匹配 `OneDrive - 组织名`、`OneDriveTemp`、改名目录或 worktree（`.git` 为文件）。两处均不命中时立即中止（退出码 2），输出「未找到仓库文件夹」并逐条列出已检查路径及原因，不改动任何文件。
+- **环境变量**：指向目录同样要求目录名为 `workbuddy-extensions` 且含 `.git` 子文件夹，否则打印警告并忽略该项。
+- **`--repo` 显式指定**：路径不存在或不是目录时退出码 2；仅缺少 `.git` 子文件夹时打印警告但继续使用（便于 worktree）。
 
-1. 技能名就是目录名，照抄即可；多个技能用空格或逗号分隔都认（`--only a b` 与 `--only "a,b"` 等价）。
-2. 支持通配 `*` 和 `?`，如 `--only "sync-*"` 按名称前缀匹配。
-3. 一个都没命中 → **报错退出 2，不做任何改动**，并列出仓库里可选的技能名；只命中一部分 → 处理命中的，未命中的单独告警，不会静默扩大范围。
-4. `--only` 只包含逗号或空串、没有任何有效名字时同样报错退出 2，绝不退化成全量同步。
-5. 名字写错时提示最接近的候选，避免把大小写或连字符记偏差。
-6. 推荐先 `--only A B --dry-run` 看清清单，确认后再去掉 `--dry-run`。
-7. `--only` 同时限定失效链接清理范围：只清理名字命中模式的条目。
+### 2. 技能识别与 `link_disabled` 开关
 
-## 何时使用
+仅将仓库**顶层**且直接包含 `SKILL.md`（大小写不敏感）的目录识别为技能；其余目录统计为「忽略的非技能目录」。frontmatter 的 `name` 建议与目录名一致，不一致时告警但仍按目录名链接。
 
-- 要求把技能文件夹 Link / 软链 / 链接到仓库，或把 `skills` 目录指向 OneDrive 里的 `workbuddy-extensions` 仓库。
-- 仓库里新建或拉取了技能，需要挂到本地让 WorkBuddy 识别（只有一个新技能时用 `--only` 只挂它）。
-- 某个技能不想走 Link（例如需要独立本地副本），在 `SKILL.md` frontmatter 加 `link_disabled: true` 后重新同步。
-- 怀疑本地技能与仓库不一致，需要核对指向、清理失效链接。
-- 仓库换了盘符或路径（如从 D 盘工作目录搬进 OneDrive），需要批量改指向。
+在技能 `SKILL.md` frontmatter 顶层设置 `link_disabled: true` 可禁用该技能的链接（不写或为 `false` 即启用）：
 
-不适用：只想复制技能、需要离线分发（应打包 zip）；处理非技能目录（工具包、CI 配置、文档站不参与链接）。
+- 仅识别布尔值 `true` / `false`（大小写不敏感，可带引号或行内 `#` 注释）；值无法识别时输出 WARN 并按未禁用处理。
+- 禁用后不创建链接；若本地存在指向**本仓库**的链接则移除（`DROP`，只删链接不动仓库文件）；本地为实体目录或链接指向仓库外时不改动（`OFF` / `SKIP`）。
+- 禁用不会自动在本地保留副本：链接移除后如需本地可用，请将值改回 `false` 重新同步，或自行保留实体目录。
 
-## 前提
+### 3. 失效链接自动清理
 
-- 仓库位于 `%USERPROFILE%\OneDrive\workbuddy-extensions` 或 `D:\OneDrive\workbuddy-extensions`，且目录下**直接**有 `.git` **子文件夹**（worktree 的 `.git` 是文件，不算）。
-- 仓库根目录下每个技能一个文件夹，技能文件夹内**直接**放 `SKILL.md`（大小写不敏感）。
-- 技能目录与技能名同名；frontmatter 的 `name` 建议与目录名一致（不一致时告警但继续，仍按目录名链接）。
-- 仅 NTFS 卷支持 Link；网络盘、FAT32/exFAT、部分虚拟磁盘会创建失败。非 Windows 平台自动退化为符号链接。
-- 单技能开关写在 `SKILL.md` frontmatter 顶层：`link_disabled: true` 即禁用该技能的 link；不写或 `false` 为启用。
+每次运行（含 `--dry-run`）自动扫描本地 `skills` 目录：对**指向当前本仓库**且目标已不存在的链接执行清理（`PRUNE`），仅删除链接本身；指向其它位置（含旧仓库路径）的链接一律不动。`--prune` 仅为兼容保留；`--dry-run` 只报告计划，不删除文件。
 
-## 工作流
+## 标准流程
 
-### 1. 定位仓库
+### 1. 预演（推荐先执行）
 
-按固定规则两步走，不做模糊猜测：
-
-**第一步：确定候选父文件夹（只有两处）**
-
-1. `%USERPROFILE%\OneDrive`（即 `C:\Users\<用户>\OneDrive`）
-2. `D:\OneDrive`
-
-**第二步：在父文件夹下判定仓库**
-
-`<父文件夹>\workbuddy-extensions` 同时满足两条才算仓库根目录：
-
-- 名称就是 `workbuddy-extensions`（不认改名、不认 `workbuddy-extensions-old` 之类变体）；
-- 该目录下**直接**有 `.git` **子文件夹**。
-
-两处都找不到 → **直接中断执行**（退出码 2），提示「未找到仓库文件夹」，不做任何链接改动，并逐条列出已检查的路径与失败原因（父文件夹不存在 / `workbuddy-extensions` 不存在 / `.git` 是文件不是子文件夹 / 缺少 `.git` 子文件夹）。
-
-- 不扫家目录、不匹配 `OneDrive - 组织名`、不看 `OneDriveTemp` 一类缓存目录：只认上面两条固定路径。
-- `.git` 必须是**子文件夹**；git worktree 的 `.git` 是文件，自动定位不认，需 `--repo`（或环境变量）显式指定。
-- 优先级：`--repo` → 环境变量（`WORKBUDDY_SKILLS_REPO` / `WORKBUDDY_EXTENSIONS_REPO`，指向的目录名必须就是 `workbuddy-extensions`，不认 `-old` 等变体，且直接有 `.git` 子文件夹）→ 固定两处父文件夹，取第一个命中的值。`--repo` 显式指定时目录不存在或不是目录 → 退出 2；缺少 `.git` 子文件夹仅告警、仍按指定路径使用（便于 worktree）。
-
-不确定规则命中了哪里时，先确认再执行：
+`--dry-run` 只读不写，输出每个技能的处理分支、失效链接清理与禁用计划。预演汇总数字为**计划数量**，被阻止项不会导致退出码 3。
 
 ```powershell
-# 两处父文件夹是否存在（True / False）
-Test-Path "$env:USERPROFILE\OneDrive", "D:\OneDrive"
-# 父文件夹下的仓库是否满足「名称 + .git 子文件夹」
-Test-Path "$env:USERPROFILE\OneDrive\workbuddy-extensions\.git", "D:\OneDrive\workbuddy-extensions\.git"
-```
-
-### 2. 识别技能与启用条件
-
-只把**顶层**且**直接包含 `SKILL.md`**（大小写不敏感）的目录视为技能。`git-commitlint`、`.codebuddy` 这类没有 `SKILL.md` 的目录会被统计为「忽略的非技能目录」，不参与链接。
-
-一个技能**启用 link** 需同时满足：
-
-1. 它是仓库顶层含 `SKILL.md` 的技能目录；
-2. 它的 `SKILL.md` frontmatter **没有**设置 `link_disabled: true`。
-
-#### 2.1 `link_disabled: true`：禁用单个技能的 link
-
-在仓库中该技能的 `SKILL.md` 开头 frontmatter 顶层加一行：
-
-```yaml
----
-name: my-skill
-link_disabled: true
----
-```
-
-规则：
-
-- 不写或写 `false` → 正常启用；只认顶层键、布尔值 `true`/`false`（大小写不敏感，可带引号或行内 `#` 注释）。值无法识别时打印 WARN，按**未禁用**处理。
-- 禁用后**不创建**链接；如果本地 `skills` 目录下已有该技能、且它是指向**本仓库**的 Link，则同步时**移除该链接**（只删链接本身，仓库里的技能文件原样保留），输出 `DROP`，计入汇总「禁用 N（移除链接 M）」。
-- 本地是实体目录、或本地链接指向仓库外时一律不动（输出 `OFF` / `SKIP`）。
-- 禁用不等于在本地另存一份：链接被移除后该技能不再出现在本地 `skills`。若仍需要它本地可读，把该行改回 `false` 重新同步，或自行在本地保留实体副本。
-- 收尾校验对禁用项要求「本地没有指向本仓库的链接」，满足即 PASS。
-
-#### 2.2 指定目标技能（可选）
-
-用户只点名某几个技能时，用 `--only` 收窄范围，别顺手全量：
-
-```powershell
-# 只挂这两个
-python "$SKILL_DIR\scripts\link_skills.py" --only business-finance-brief taleb-mind-map
-
-# 逗号写法等价；先预演确认
-python "$SKILL_DIR\scripts\link_skills.py" --only "business-finance-brief,taleb-mind-map" --dry-run
-
-# 通配：按名称前缀匹配（当前命中 sync-model-config）
-python "$SKILL_DIR\scripts\link_skills.py" --only "sync-*"
-```
-
-执行前会打印「指定目标技能 N 个：…」，先核对这一行再看下面的 NEW / OK / MOVE / REPL / OFF / DROP 明细。名字全没命中时脚本直接退出 2，`skills` 目录不会有任何变化。
-
-### 3. 预演
-
-先跑 `--dry-run` 看计划（只读，不修改任何文件）。输出会列出每个技能将走哪条分支、失效链接清理计划与禁用项。预演汇总里的数字都是**计划数量**（包括「阻止」与「移除链接」），退出码不会因「阻止」变为 3（只有执行模式才返回 3）。
-
-```powershell
-python "$SKILL_DIR\scripts\link_skills.py" --dry-run
-```
-
-### 4. 执行
-
-```powershell
-python "$SKILL_DIR\scripts\link_skills.py"
-```
-
-脚本按现状分别处理：
-
-| 现状 | 动作 | 标签 |
-|---|---|---|
-| 目录不存在（且技能已启用） | 直接创建 Link | `NEW` |
-| 已是链接且指向正确 | 跳过（幂等） | `OK` |
-| 启用技能，本地是链接但指向别处（含仓库外的手工链接） | 删除旧链接、重建为新目标（不动原目标内容；失败自动回滚到原链接） | `MOVE` |
-| 是实体目录且内容与仓库一致 | 备份 → 移走 → 建 Link | `REPL` |
-| 是实体目录但内容不一致 | 列出差异并**拒绝覆盖**（`--force` 才替换） | `WARN` / `HELD` |
-| frontmatter `link_disabled: true`，本地无链接 | 不创建，跳过 | `OFF` |
-| frontmatter `link_disabled: true`，本地是实体目录 | 保留本地目录，不动 | `OFF` |
-| frontmatter `link_disabled: true`，本地是指向本仓库的链接 | 移除该链接（仓库内容不受影响） | `DROP` |
-| frontmatter `link_disabled: true`，本地链接指向仓库外 | 不改动，仅提示 | `OFF` / `SKIP` |
-
-**实体目录的安全闸门**：与仓库逐文件比对（真实内容，不看 mtime）；发现「内容不同」或「仅本地有」的文件时，列出前 5 个差异文件并拒绝覆盖，执行模式下退出码 3。确认这些本地改动可丢弃后，才加 `--force` 重跑。备份默认落在 `~/.workbuddy/.skills-backup-<时间戳>/`，是移走而非销毁，可随时取回；备份位置已有同名目录时自动改用 `技能名-1`、`技能名-2` 等后缀，不覆盖旧备份、也不会嵌套移动。
-
-### 5. 校验
-
-执行结束自动复检并逐行打印 PASS/FAIL：
-
-- 启用项：必须是重解析点、指向正确、且能透过链接读到 `SKILL.md`；
-- 禁用项：本地必须不存在指向本仓库的链接（无链接或保留实体目录均通过）。
-
-有 FAIL 时退出码为 1。指定 `--only` 时只校验这几项。任意时刻可重跑 `--dry-run` 核对本地与仓库是否漂移（不改动已正确的项）。
-
-### 6. 失效链接自动清理
-
-仓库里删掉某个技能后（或链接目标被手动删除后），本地可能留下目标不存在的悬空 Link。**每次同步（含 `--dry-run`）都会自动扫描并清理**，无需额外参数：
-
-```powershell
-python "$SKILL_DIR\scripts\link_skills.py"            # 同步并自动清理
-python "$SKILL_DIR\scripts\link_skills.py" --dry-run  # 只报告，不动文件
-python "$SKILL_DIR\scripts\link_skills.py" --prune    # 兼容写法，效果相同
-```
-
-- 清理范围仅限**指向本仓库**的悬空链接（`PRUNE` 标签）；指向其它位置的链接一律不动。
-- 只删除链接本身，不触碰任何文件内容。
-- 同时带 `--only` 时，只清理名字命中这些模式的悬空链接。
-- 清理数量计入汇总「清理失效链接 N」；没有可清理项时显示「（无）」。
-
-## 常用命令
-
-```powershell
-# 预演（只读，推荐先跑）
+# 全量预演
 python "$SKILL_DIR\scripts\link_skills.py" --dry-run
 
-# 按 OneDrive 规则自动定位仓库并全量同步
+# 指定目标技能预演（支持空格/逗号分隔、通配符）
+python "$SKILL_DIR\scripts\link_skills.py" --only business-finance-brief taleb-mind-map --dry-run
+python "$SKILL_DIR\scripts\link_skills.py" --only "sync-*" --dry-run
+```
+
+使用 `--only` 时，先核对输出首部的「指定目标技能 N 个：…」确认范围无误。
+
+### 2. 执行同步
+
+去掉 `--dry-run` 即可执行；去掉 `--only` 即全量同步。常用变体：
+
+```powershell
+# 全量同步（自动定位仓库，自动清理失效链接）
 python "$SKILL_DIR\scripts\link_skills.py"
 
-# 指定仓库与技能目录
+# 指定仓库与本地技能目录
 python "$SKILL_DIR\scripts\link_skills.py" --repo "D:\OneDrive\workbuddy-extensions" --skills-dir "$env:USERPROFILE\.workbuddy\skills"
 
-# 指定目标技能：只处理某几个
-python "$SKILL_DIR\scripts\link_skills.py" --only business-finance-brief taleb-mind-map
-
-# 指定目标技能：通配 + 先预演
-python "$SKILL_DIR\scripts\link_skills.py" --only "sync-*" --dry-run
-
-# 确认本地改动可丢弃后强制覆盖
+# 确认本地未同步改动可丢弃后强制覆盖指定技能
 python "$SKILL_DIR\scripts\link_skills.py" --force --only business-finance-brief
-
-# 兼容写法：显式清理失效链接（默认已自动清理）
-python "$SKILL_DIR\scripts\link_skills.py" --prune --dry-run
 ```
 
-## 参数
+脚本按本地现状与技能开关分别处理：
+
+| 本地现状与开关 | 动作 | 标签 |
+|---|---|---|
+| 已启用，本地不存在 | 创建链接 | `NEW` |
+| 已启用，已是链接且指向正确 | 跳过（幂等） | `OK` |
+| 已启用，是链接但指向别处（含仓库外手工链接） | 删除旧链接并重建指向仓库（不动原目标内容，失败自动回滚原链接） | `MOVE` |
+| 已启用，实体目录且与仓库内容一致 | 移入备份后创建链接 | `REPL` |
+| 已启用，实体目录但内容不一致 | 列出差异并拒绝覆盖；`--force` 时备份后替换 | `WARN` / `HELD` |
+| `link_disabled: true`，本地无链接 / 实体目录 / 仓库外链接 / 无法读取的链接 | 不创建或保留现状，不改动 | `OFF` / `SKIP` |
+| `link_disabled: true`，本地为指向本仓库的链接 | 移除链接（仓库内容不变） | `DROP` |
+| 指向当前仓库的悬空链接（受 `--only` 范围约束） | 移除失效链接（仅删链接） | `PRUNE` |
+
+**实体目录安全闸门**：与仓库逐文件按真实内容比对（不依赖 mtime）。存在内容不同或仅本地有的文件时，列出前 5 个差异文件并拒绝覆盖，执行模式退出码为 3。默认备份位置为 `~/.workbuddy/.skills-backup-<时间戳>/`（可通过 `--backup-dir` 指定；重名时自动追加 `-1`、`-2` 后缀，不覆盖旧备份），采用移动而非复制，确认无误后可自行删除。`--no-backup` 会跳过备份直接删除，不建议使用。
+
+### 3. 自动校验
+
+执行结束后自动复检并逐项输出 PASS / FAIL（`--only` 时仅校验命中项）：
+
+- 启用项：必须是重解析点、指向仓库目标正确，且能透过链接读到 `SKILL.md`；
+- 禁用项：本地不得存在指向本仓库的链接（无链接、保留实体目录或仅保留仓库外链接均视为通过）。
+
+任一 FAIL 退出码为 1。日常可用 `--dry-run` 随时核对本地与仓库是否发生漂移。
+
+## 参数与退出码
 
 | 参数 | 说明 |
 |---|---|
-| `--repo PATH` | 仓库根目录；缺省只查 `%USERPROFILE%\OneDrive` 与 `D:\OneDrive`，取其下名称就是 `workbuddy-extensions` 且含 `.git` 子文件夹的目录；显式指定时不存在 / 不是目录退出 2，缺 `.git` 仅告警仍使用 |
+| `--repo PATH` | 显式指定仓库根目录（规则见「核心规则 · 仓库定位」） |
 | `--skills-dir PATH` | 本地技能目录，默认 `~/.workbuddy/skills` |
-| `--backup-dir PATH` | 实体目录备份位置，默认 `~/.workbuddy/.skills-backup-<时间戳>`；同名备份已存在时自动加 `-1`、`-2` 后缀 |
-| `--only NAME...` / `-o` | 指定目标技能，只处理这些；支持多个、逗号分隔、`*` `?` 通配，大小写不敏感；没命中任何技能或只给了空串 / 逗号则退出 2，不做任何改动；同时限定失效链接清理范围 |
-| `--dry-run` | 只打印计划，不修改文件 |
-| `--force` | 实体目录与仓库不一致时仍覆盖（默认拒绝） |
-| `--no-backup` | 不备份直接删除实体目录（不推荐） |
-| `--prune` | 显式清理指向本仓库但目标已消失的失效链接；现为默认自动行为，参数保留兼容 |
-| `--version` | 打印版本号（`1.4.1`）并退出，不改动任何文件 |
+| `--backup-dir PATH` | 实体目录备份目录，默认 `~/.workbuddy/.skills-backup-<时间戳>`（即本地技能目录的同级目录） |
+| `--only NAME...` / `-o` | 仅处理指定技能（规则见下），同时限定链接处理、校验与失效链接清理范围 |
+| `--dry-run` | 只读预演，不创建目录、链接或备份，不修改任何文件 |
+| `--force` | 实体目录与仓库内容不一致时仍覆盖（先移入备份） |
+| `--no-backup` | 覆盖实体目录前不备份（不推荐） |
+| `--prune` | 兼容参数；失效链接清理默认自动执行 |
+| `--version` | 打印版本号（`1.4.1`）并退出 |
 
-**退出码**：`0` 全部成功；`1` 有失败项；`2` 仓库或技能目录不合法、`--only` 未命中任何技能；`3` 有技能因内容不一致被阻止（仅执行模式；`--dry-run` 只报告计划，不会因阻止返回 3）。
+**`--only` 匹配规则**（大小写不敏感）：
 
-## 安全规则
+- 技能名即目录名；支持空格或中/英文逗号分隔多个值，支持 `*`、`?` 通配符（如 `--only a b`、`--only "a,b"`、`--only "sync-*"`）。
+- 全部未命中 → 退出码 2，不做任何改动，列出仓库可选技能；部分未命中 → 处理已命中项，对未命中项单独告警并提示最接近的候选名。
+- 参数仅含逗号或空串等无有效名字的情况同样退出码 2，绝不退化为全量同步。
 
-- **不要用 `rm -rf` 处理 skills 目录**：Link 被递归删除时，部分工具会穿透链接删掉仓库里的真实文件。删链接用 `rmdir <link>`（对 Link 有效且不进入目标），或交给脚本自动清理。
-- 在资源管理器里删除 Link 是安全的（只删链接），但**进入**链接目录后删除会删到仓库内容。
-- 用 `--only` 缩小范围时先 `--dry-run` 核对「指定目标技能 N 个」，别把通配写得过宽。
-- 备份目录确认无误后再清理，不要建完链接立刻删除。
-- 仓库路径变更后不要手工搬链接，重跑脚本即可得到 `MOVE` 结果。
-- 失效链接清理、禁用移除只删链接本身，且仅限指向本仓库的条目；仓库之外的链接不动。
-- 启用技能在本地若已有指向别处的手工链接，同步会按 `MOVE` 改指向本仓库（只替换链接本身，不动原目标内容）；不想被改指向就先加 `link_disabled: true` 或确认后再跑。
-- `link_disabled: true` 会移除该技能已有的本地链接，执行前先 `--dry-run` 确认 `DROP` 清单。
+**退出码**：`0` 全部成功；`1` 存在失败项或校验 FAIL；`2` 仓库或技能目录路径不合法、仓库未发现技能、或 `--only` 无有效输入/未命中任何技能；`3` 存在因内容不一致被阻止的实体目录（仅执行模式）。
+
+## 安全规范
+
+- **禁止对 `skills` 目录使用 `rm -rf`**：递归删除可能穿透链接删掉仓库真实文件。手工删除链接请用 `rmdir <link>`（不进入目标）或交由脚本处理。资源管理器中直接删除链接安全，但**进入链接内部删除文件会删到仓库内容**。
+- `--only` 通配、`--force` 覆盖或 `link_disabled: true` 移除链接前，先运行 `--dry-run` 核对命中清单及 `HELD` / `DROP` 项，避免通配过宽。
+- 启用技能的本地链接若指向仓库外，同步会按 `MOVE` 改指向本仓库（只替换链接本身，不动原目标内容）；如需保留原指向，先配置 `link_disabled: true`。
+- 仓库路径变更后不要手工搬移链接，直接重跑脚本由 `MOVE` 统一改指向。链接关系是单向实时映射，文件历史版本依赖 git 恢复。
 
 ## 故障排查
 
 | 现象 | 原因与处理 |
 |---|---|
-| 提示「未找到仓库文件夹」并列出「父文件夹不存在」 | 只查 `%USERPROFILE%\OneDrive` 与 `D:\OneDrive`，两处都没有该父文件夹：OneDrive 未登录同步，或数据目录不在固定位置。完成同步后重跑，或 `--repo` 直接指向仓库 |
-| 提示「未找到仓库文件夹」，注明 `workbuddy-extensions（不存在）` | 父文件夹在，但仓库没克隆在里面或改过名。把仓库放到 `<父文件夹>/workbuddy-extensions/`，或 `--repo` 指定 |
-| 提示「未找到仓库文件夹」，注明「缺少 .git 子文件夹」 | 目录名对了但里面不是仓库根：`git clone` 到了下一层，或缺完整克隆。确认 `workbuddy-extensions` 下**直接**有 `.git` 子文件夹 |
-| 提示「未找到仓库文件夹」，注明「.git 是文件不是子文件夹」 | 该目录是 git worktree（`.git` 为文件）。自动定位不认这种形态，用 `--repo` 显式指定，或换一份普通克隆 |
-| 技能没挂上，或本地原链接被清掉了 | 检查该技能 `SKILL.md` frontmatter 是否写了 `link_disabled: true`（可能被自动改写）。它会让脚本跳过链接并移除已有链接；改回 `false` 后重跑 |
-| 输出 WARN「link_disabled 值无法识别」 | 该字段仅认布尔值 `true` / `false`。改成标准写法；当前已按未禁用处理并继续链接 |
-| `--only` 报「没能匹配到任何技能」并退出 2 | 名字拼错、大小写或连字符不一致，或仓库里确实没有。照提示的候选名改写；通配记得加引号，别让 shell 提前展开 |
-| 报「--only 未提供有效的技能名」并退出 2 | 只写了逗号、空格或空串，没有任何有效名字。补上技能名或通配后重跑；脚本不会创建目录或链接，也不会退化成全量同步 |
-| 输出「下没有 .git 子文件夹」警告 | `--repo` 指向的目录缺 `.git`（例如 git worktree 的 `.git` 是文件）。脚本仍按该路径使用；若是误指，换回仓库根目录或去掉 `--repo` |
-| 只挂了一部分，另一些提示未命中 | 多条名字里有个别写错。命中的已处理，把未命中的名字改正后补跑一次 |
-| 仓库里删掉了技能，本地还留着一个失效链接 | 正常同步会自动移除（`PRUNE`）；先 `--dry-run` 看计划即可 |
-| 创建失败，提示「拒绝访问」 | 脚本恒用 `mklink /J`（Link 不需要管理员特权），「客户端没有所需的特权」只适用于符号链接、对本脚本不适用；通常是 `~/.workbuddy\skills` 无写权限，或目标被编辑器/杀软/OneDrive 占用。检查权限并关闭占用后重跑 |
-| 创建失败，提示不是 NTFS | 目标盘为网络盘或 FAT32/exFAT，Link 不支持，换本地 NTFS 盘 |
-| 链接建好了但技能不生效 | 重启会话或等待技能扫描刷新；确认链接下 `SKILL.md` 可读、frontmatter `name` 与目录名一致 |
-| 报「与仓库不一致」并退出 3 | 本地有未同步改动。先看列出的差异文件，需要保留就回填到仓库，再 `--force` 重跑 |
-| 链接指向旧盘符 | 仓库搬过位置。重跑脚本会把现有技能自动 `MOVE` 到新路径；若旧仓库已不存在，指向旧路径的残留失效链接不在自动清理范围（只认当前仓库路径），确认无用后手动 `rmdir` 该链接 |
-| 技能能链接但读不到 `SKILL.md` | OneDrive「按需下载」把文件留成云端占位。对仓库目录执行「始终保留在此设备上」，等同步完成再重跑 |
-| git 操作偶发失败或 `.git` 冲突 | OneDrive 同步与 git 写入抢同一批文件。执行 git 前先暂停同步，结束后恢复 |
-| 删除时提示文件被占用 | 关闭正在索引或编辑该目录的编辑器、杀软扫描、OneDrive 同步，再重试 |
+| 报「未找到仓库文件夹」 | 两处固定父目录下无合规仓库（如未登录 OneDrive、目录改名、缺少 `.git` 子文件夹或属于 worktree）。按提示的已检查原因修正目录，或用 `--repo` 显式指定 |
+| `--only` 报未命中并退出 2，或仅命中部分 | 名称拼写/连字符有误，或参数只有逗号/空串。参考输出的候选技能名修正后重跑；通配符加引号避免被 shell 提前展开 |
+| 报「与仓库不一致」并退出 3 | 本地实体目录有未同步改动。先将需保留的改动回填仓库，或确认丢弃后加 `--force` 重跑 |
+| 技能未挂载或本地原链接被移除 | 检查该技能 `SKILL.md` frontmatter 是否含 `link_disabled: true` 或无法识别的值；按需修正后重新同步 |
+| 创建失败，提示「拒绝访问」 | `mklink /J` 不需要管理员特权；通常是 `skills` 目录无写权限，或文件被编辑器、杀软、OneDrive 占用。检查权限并关闭占用进程后重试 |
+| 创建失败，提示非 NTFS 或跨卷异常 | 目标盘为网络盘或 FAT32/exFAT，改用本地 NTFS 卷 |
+| 链接正常但技能未生效 / 读不到 `SKILL.md` | 重启会话或等待技能扫描刷新；确认 `SKILL.md` 可读、frontmatter `name` 与目录名一致；若因 OneDrive 按需下载为云端占位，设为「始终保留在此设备上」并等待同步完成 |
+| 仓库搬迁后残留指向旧路径的失效链接 | 自动清理仅针对当前仓库路径；确认指向旧仓库的残留链接无用后，手工执行 `rmdir <链接路径>` |
+| OneDrive 下 git 操作偶发失败或 `.git` 冲突 | OneDrive 同步与 git 写入争用文件；执行 git 操作前暂停同步，完成后恢复 |
 
 ## 已知边界
 
-- 脚本只处理仓库**顶层**技能目录；嵌套多层的技能集合需先在仓库里展平。
-- 自动定位只认两处固定父文件夹与一种仓库形态：`OneDrive - 组织名`、`OneDriveTemp`、改名后的仓库目录、git worktree（`.git` 为文件）都不会被自动识别，只能靠 `--repo`（或环境变量 `WORKBUDDY_SKILLS_REPO` / `WORKBUDDY_EXTENSIONS_REPO`）显式指定。
-- `--only` 只影响本次处理与校验范围：名字不命中任何模式的范围外悬空链接不会顺带清理，需要清理时请用通配覆盖它们，或去掉 `--only` 再跑一次。
-- `link_disabled: true` 只移除本地链接，不会在本地另存一份副本；需要本地可用时请自行保留实体目录或关闭该开关。
-- 悬空链接清理只处理指向**当前本仓库路径**的链接；指向其它位置（包括已不存在的旧仓库路径）的链接即使失效也不动。
-- 预演与执行共用同一套判断逻辑，汇总数字在预演中是计划量；预演不会创建目录、链接或备份。
-- 链接是单向的：仓库删除文件会立刻反映到 skills，无版本回退能力，依赖 git 保证可恢复。
-- 备份是移动而非压缩，占用空间与技能总体积相同。
-- 仓库放在 OneDrive 内：云端占位文件会让读取/git 状态判断失真，建议把该目录设为「始终保留在此设备上」，并避免在同步进行中做 git 提交。
+- 仅处理仓库顶层技能目录；嵌套多层存放的技能需先在仓库内展平。
+- 悬空链接清理仅覆盖指向**当前本仓库路径**的链接；`--only` 也会限制清理范围，范围外悬空链接需用匹配模式覆盖或不带 `--only` 再跑一次。
+- 备份为目录移动，占用空间与技能体积相同；链接本身不提供版本回退，依赖 git 管理历史。

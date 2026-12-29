@@ -8,7 +8,7 @@ WorkBuddy / CodeBuddy 扩展合集（同时兼容遵循 SKILLS 规范的 AI Agen
 
 ## 快速开始
 
-### 1. 链接技能到本地
+### 1. 链接技能
 
 将仓库中的技能挂载到本地技能目录（默认 `~/.workbuddy/skills`）：
 
