@@ -35,7 +35,8 @@ IS_WIN = sys.platform == "win32"
 FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 REPO_FOLDER_NAME = "workbuddy-extensions"
 REPO_ENV_VARS = ("WORKBUDDY_SKILLS_REPO", "WORKBUDDY_EXTENSIONS_REPO")
-__version__ = "1.4.1"
+REPO_DEFAULT_PATH = r"C:\workspace\workbuddy-extensions"
+__version__ = "1.4.2"
 
 
 # ---------------------------------------------------------------- 路径与链接
@@ -43,29 +44,16 @@ def default_skills_dir() -> Path:
     return Path(os.path.expanduser("~")) / ".workbuddy" / "skills"
 
 
-def repo_parent_candidates() -> list[Path]:
-    """仓库父文件夹只有两处：%USERPROFILE%\\OneDrive 与 D:\\OneDrive。
-
-    不再扫家目录、不匹配「OneDrive - 组织名」、不看 OneDriveTemp 一类缓存目录。
-    """
-    home = os.environ.get("USERPROFILE") or os.path.expanduser("~")
-    return [Path(home) / "OneDrive", Path("D:/OneDrive")]
-
-
-def find_repo_in(parent: Path) -> Path | None:
-    """父文件夹下名为 workbuddy-extensions 且直接含 .git 子文件夹的目录，才是仓库。"""
-    candidate = parent / REPO_FOLDER_NAME
-    if candidate.is_dir() and (candidate / ".git").is_dir():
-        return candidate.resolve()
-    return None
+def default_repo_path() -> Path:
+    """仓库固定位置：C:\\workspace\\workbuddy-extensions。"""
+    return Path(REPO_DEFAULT_PATH)
 
 
 def resolve_repo(explicit: str | None) -> Path:
-    """按 显式参数 → 环境变量 → 固定两处父文件夹 定位仓库。
+    """按 显式参数 → 环境变量 → 固定路径 定位仓库。
 
-    自动路径规则：只查 %USERPROFILE%\\OneDrive 与 D:\\OneDrive；
-    取其下名为 workbuddy-extensions 且直接含 .git 子文件夹的目录作为仓库。
-    两处都没有 → 直接中断，提示「未找到仓库文件夹」。
+    固定路径：C:\\workspace\\workbuddy-extensions，要求存在且直接含 .git 子文件夹。
+    不满足 → 直接中断，提示「未找到仓库文件夹」。
     """
     if explicit:
         p = Path(explicit).expanduser()
@@ -84,7 +72,7 @@ def resolve_repo(explicit: str | None) -> Path:
         if not val:
             continue
         p = Path(val).expanduser()
-        # 与固定两处定位一致：目录名必须就是 workbuddy-extensions（不认变体），且直接有 .git 子文件夹。
+        # 与固定路径一致：目录名必须就是 workbuddy-extensions（不认变体），且直接有 .git 子文件夹。
         if not p.is_dir():
             print(f"[警告] 环境变量 {var} 指向的路径不是目录，已忽略：{p}")
             continue
@@ -96,31 +84,22 @@ def resolve_repo(explicit: str | None) -> Path:
             continue
         return p.resolve()
 
-    parents = repo_parent_candidates()
-    checked: list[str] = []
-    for parent in parents:
-        if not parent.is_dir():
-            checked.append(f"{parent}（父文件夹不存在）")
-            continue
-        repo = find_repo_in(parent)
-        if repo:
-            return repo
-        candidate = parent / REPO_FOLDER_NAME
-        if not candidate.exists():
-            checked.append(f"{candidate}（不存在）")
-        elif not candidate.is_dir():
-            checked.append(f"{candidate}（不是目录）")
-        elif (candidate / ".git").exists():
-            checked.append(f"{candidate}（.git 是文件不是子文件夹，worktree 不识别）")
-        else:
-            checked.append(f"{candidate}（缺少 .git 子文件夹）")
+    candidate = default_repo_path()
+    if candidate.is_dir() and (candidate / ".git").is_dir():
+        return candidate.resolve()
+
+    if not candidate.exists():
+        reason = "不存在"
+    elif not candidate.is_dir():
+        reason = "不是目录"
+    elif (candidate / ".git").exists():
+        reason = ".git 是文件不是子文件夹（worktree 不识别）"
+    else:
+        reason = "缺少 .git 子文件夹"
 
     print(
-        "[错误] 未找到仓库文件夹。只在两处父文件夹下查找："
-        + "、".join(str(p) for p in parents)
-        + f"，要求其下 {REPO_FOLDER_NAME} 名称一致且直接包含 .git 子文件夹。已检查："
-        + "；".join(checked)
-        + "。请把仓库放到上述位置，或用 --repo 显式指定。",
+        f"[错误] 未找到仓库文件夹。固定位置：{candidate}（{reason}），"
+        "要求该目录存在且直接包含 .git 子文件夹。请把仓库放到该位置，或用 --repo 显式指定。",
         file=sys.stderr,
     )
     sys.exit(2)
@@ -255,7 +234,7 @@ def compare_dirs(local: Path, repo: Path) -> tuple[list[str], list[str], list[st
             if name == ".git":
                 continue
             only_repo.append(prefix + name)
-        # 逐文件内容比对（shallow=False）：不受 OneDrive mtime / 元数据抖动影响。
+        # 逐文件内容比对（shallow=False）：不受 mtime / 元数据抖动影响。
         for name in cmp.common_files:
             if name == ".git":
                 continue
@@ -406,7 +385,7 @@ def link_disabled(skill_dir: Path) -> bool | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description="把仓库技能文件夹 Link 到 WorkBuddy 本地 skills 目录")
     ap.add_argument("--version", action="version", version=__version__, help="显示版本号并退出")
-    ap.add_argument("--repo", help="源码仓库根目录（默认只查 %%USERPROFILE%%\\OneDrive 与 D:\\OneDrive 下的 workbuddy-extensions，且需含 .git 子文件夹）")
+    ap.add_argument("--repo", help=f"源码仓库根目录（默认固定为 {REPO_DEFAULT_PATH}，且需含 .git 子文件夹）")
     ap.add_argument("--skills-dir", help="本地技能目录（默认 ~/.workbuddy/skills）")
     ap.add_argument("--backup-dir", help="实体目录备份位置（默认 ~/.workbuddy/.skills-backup-<时间戳>）")
     ap.add_argument("--dry-run", action="store_true", help="只打印计划，不修改任何文件")

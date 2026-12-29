@@ -81,8 +81,9 @@ class RepoResolutionTests(unittest.TestCase):
             repo = make_repo(base)
             env = {var: "" for var in link_skills.REPO_ENV_VARS}
             env["WORKBUDDY_SKILLS_REPO"] = str(repo)
-            env["USERPROFILE"] = str(base / "home")  # 自动定位注定失败，只能靠环境变量
-            with mock.patch.dict(os.environ, env):
+            with mock.patch.dict(os.environ, env), mock.patch.object(
+                link_skills, "default_repo_path", return_value=base / "missing-repo"
+            ):
                 self.assertEqual(link_skills.resolve_repo(None), repo.resolve())
 
     def test_env_repo_with_wrong_name_is_rejected(self):
@@ -92,8 +93,9 @@ class RepoResolutionTests(unittest.TestCase):
             (bad / ".git").mkdir(parents=True)
             env = {var: "" for var in link_skills.REPO_ENV_VARS}
             env["WORKBUDDY_EXTENSIONS_REPO"] = str(bad)
-            env["USERPROFILE"] = str(base / "home")
-            with mock.patch.dict(os.environ, env):
+            with mock.patch.dict(os.environ, env), mock.patch.object(
+                link_skills, "default_repo_path", return_value=base / "missing-repo"
+            ):
                 with self.assertRaises(SystemExit) as ctx:
                     link_skills.resolve_repo(None)
             self.assertEqual(ctx.exception.code, 2)
@@ -105,8 +107,9 @@ class RepoResolutionTests(unittest.TestCase):
             (bad / ".git").mkdir(parents=True)
             env = {var: "" for var in link_skills.REPO_ENV_VARS}
             env["WORKBUDDY_SKILLS_REPO"] = str(bad)
-            env["USERPROFILE"] = str(base / "home")
-            with mock.patch.dict(os.environ, env):
+            with mock.patch.dict(os.environ, env), mock.patch.object(
+                link_skills, "default_repo_path", return_value=base / "missing-repo"
+            ):
                 with self.assertRaises(SystemExit) as ctx:
                     link_skills.resolve_repo(None)
             self.assertEqual(ctx.exception.code, 2)
@@ -127,20 +130,37 @@ class RepoResolutionTests(unittest.TestCase):
             (bad / ".git").write_text("gitdir: somewhere", encoding="utf-8")  # worktree 的 .git 是文件
             env = {var: "" for var in link_skills.REPO_ENV_VARS}
             env["WORKBUDDY_SKILLS_REPO"] = str(bad)
-            env["USERPROFILE"] = str(base / "home")
-            with mock.patch.dict(os.environ, env):
+            with mock.patch.dict(os.environ, env), mock.patch.object(
+                link_skills, "default_repo_path", return_value=base / "missing-repo"
+            ):
                 with self.assertRaises(SystemExit) as ctx:
                     link_skills.resolve_repo(None)
             self.assertEqual(ctx.exception.code, 2)
 
-    def test_auto_detect_only_fixed_parents(self):
+    def test_auto_detect_uses_fixed_repo_path(self):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
-            repo = make_repo(base / "OneDrive")
+            repo = make_repo(base)
             env = {var: "" for var in link_skills.REPO_ENV_VARS}
-            env["USERPROFILE"] = str(base)
-            with mock.patch.dict(os.environ, env):
+            with mock.patch.dict(os.environ, env), mock.patch.object(
+                link_skills, "default_repo_path", return_value=repo
+            ):
                 self.assertEqual(link_skills.resolve_repo(None), repo.resolve())
+
+    def test_auto_detect_missing_fixed_repo_path_exits_2(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            missing = base / "workbuddy-extensions"
+            env = {var: "" for var in link_skills.REPO_ENV_VARS}
+            with mock.patch.dict(os.environ, env), mock.patch.object(
+                link_skills, "default_repo_path", return_value=missing
+            ):
+                with self.assertRaises(SystemExit) as ctx:
+                    link_skills.resolve_repo(None)
+            self.assertEqual(ctx.exception.code, 2)
+
+    def test_default_repo_path_is_fixed(self):
+        self.assertEqual(link_skills.REPO_DEFAULT_PATH, r"C:\workspace\workbuddy-extensions")
 
 
 class DryRunTests(unittest.TestCase):
@@ -317,10 +337,10 @@ class ContentAndHelpersTests(unittest.TestCase):
 
 class VersionAndRollbackTests(unittest.TestCase):
     def test_version_flag_and_constant(self):
-        self.assertEqual(link_skills.__version__, "1.4.1")
+        self.assertEqual(link_skills.__version__, "1.4.2")
         code, out, err = run_main(["prog", "--version"])
         self.assertEqual(code, 0)
-        self.assertIn("1.4.1", out)
+        self.assertIn("1.4.2", out)
 
     def test_skill_md_version_and_description_match_script(self):
         fm = link_skills.read_frontmatter(SKILL_ROOT)

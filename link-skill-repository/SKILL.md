@@ -1,6 +1,6 @@
 ---
 name: link-skill-repository
-version: 1.4.1
+version: 1.4.2
 display_name: 链接技能仓库
 display_name_en: Link Skill Repository
 description: "通过 NTFS 目录链接（mklink /J）将 workbuddy-extensions 仓库中的技能挂载到本地 skills 目录（默认 ~/.workbuddy/skills），使本地技能目录与 git 仓库共享同一文件源。支持全量同步或按名称/通配符指定技能（--only）、只读预演（--dry-run）、带备份的强制覆盖（--force），依据 SKILL.md frontmatter 的 link_disabled 配置启用或移除单技能链接，并自动清理指向本仓库的失效链接。当用户要求把技能 Link/软链/链接到仓库、将 skills 目录指向仓库、挂载新技能或指定技能、仓库迁移后更新链接指向、禁用某技能 link、核对本地与仓库一致性或清理失效链接时使用。"
@@ -36,15 +36,15 @@ agent_created: true
 
 - **适用**：批量或按名单挂载仓库技能、仓库路径变更后批量改指向、核对链接一致性、按配置豁免或恢复单个技能、清理失效链接。
 - **不适用**：仅需复制或离线分发技能（应打包 zip）、处理不含 `SKILL.md` 的非技能目录。
-- **环境要求**：仓库与本地 `skills` 目录均位于本地 NTFS 卷（网络盘、FAT32/exFAT 不支持）；仓库放在 OneDrive 时建议设为「始终保留在此设备上」，避免云端占位文件导致读取或 git 状态异常。
+- **环境要求**：仓库与本地 `skills` 目录均位于本地 NTFS 卷（网络盘、FAT32/exFAT 不支持）。
 
 ## 核心规则
 
 ### 1. 仓库定位
 
-优先级：`--repo` → 环境变量（`WORKBUDDY_SKILLS_REPO` / `WORKBUDDY_EXTENSIONS_REPO`）→ 固定路径自动查找。
+优先级：`--repo` → 环境变量（`WORKBUDDY_SKILLS_REPO` / `WORKBUDDY_EXTENSIONS_REPO`）→ 固定路径。
 
-- **自动查找**：仅检查 `%USERPROFILE%\OneDrive` 与 `D:\OneDrive` 两个父目录，要求其下目录名严格为 `workbuddy-extensions` 且直接包含 `.git` **子文件夹**，取首个命中项。不匹配 `OneDrive - 组织名`、`OneDriveTemp`、改名目录或 worktree（`.git` 为文件）。两处均不命中时立即中止（退出码 2），输出「未找到仓库文件夹」并逐条列出已检查路径及原因，不改动任何文件。
+- **固定路径**：`C:\workspace\workbuddy-extensions`，要求该目录存在且直接包含 `.git` **子文件夹**（不识别 worktree 的 `.git` 文件）。不满足时立即中止（退出码 2），输出「未找到仓库文件夹」及原因，不改动任何文件。
 - **环境变量**：指向目录同样要求目录名为 `workbuddy-extensions` 且含 `.git` 子文件夹，否则打印警告并忽略该项。
 - **`--repo` 显式指定**：路径不存在或不是目录时退出码 2；仅缺少 `.git` 子文件夹时打印警告但继续使用（便于 worktree）。
 
@@ -88,7 +88,7 @@ python "$SKILL_DIR\scripts\link_skills.py" --only "sync-*" --dry-run
 python "$SKILL_DIR\scripts\link_skills.py"
 
 # 指定仓库与本地技能目录
-python "$SKILL_DIR\scripts\link_skills.py" --repo "D:\OneDrive\workbuddy-extensions" --skills-dir "$env:USERPROFILE\.workbuddy\skills"
+python "$SKILL_DIR\scripts\link_skills.py" --repo "C:\workspace\workbuddy-extensions" --skills-dir "$env:USERPROFILE\.workbuddy\skills"
 
 # 确认本地未同步改动可丢弃后强制覆盖指定技能
 python "$SKILL_DIR\scripts\link_skills.py" --force --only business-finance-brief
@@ -130,7 +130,7 @@ python "$SKILL_DIR\scripts\link_skills.py" --force --only business-finance-brief
 | `--force` | 实体目录与仓库内容不一致时仍覆盖（先移入备份） |
 | `--no-backup` | 覆盖实体目录前不备份（不推荐） |
 | `--prune` | 兼容参数；失效链接清理默认自动执行 |
-| `--version` | 打印版本号（`1.4.1`）并退出 |
+| `--version` | 打印版本号（`1.4.2`）并退出 |
 
 **`--only` 匹配规则**（大小写不敏感）：
 
@@ -151,15 +151,14 @@ python "$SKILL_DIR\scripts\link_skills.py" --force --only business-finance-brief
 
 | 现象 | 原因与处理 |
 |---|---|
-| 报「未找到仓库文件夹」 | 两处固定父目录下无合规仓库（如未登录 OneDrive、目录改名、缺少 `.git` 子文件夹或属于 worktree）。按提示的已检查原因修正目录，或用 `--repo` 显式指定 |
+| 报「未找到仓库文件夹」 | 固定路径 `C:\workspace\workbuddy-extensions` 不存在、目录改名、缺少 `.git` 子文件夹或属于 worktree。按提示的已检查原因修正目录，或用 `--repo` 显式指定 |
 | `--only` 报未命中并退出 2，或仅命中部分 | 名称拼写/连字符有误，或参数只有逗号/空串。参考输出的候选技能名修正后重跑；通配符加引号避免被 shell 提前展开 |
 | 报「与仓库不一致」并退出 3 | 本地实体目录有未同步改动。先将需保留的改动回填仓库，或确认丢弃后加 `--force` 重跑 |
 | 技能未挂载或本地原链接被移除 | 检查该技能 `SKILL.md` frontmatter 是否含 `link_disabled: true` 或无法识别的值；按需修正后重新同步 |
-| 创建失败，提示「拒绝访问」 | `mklink /J` 不需要管理员特权；通常是 `skills` 目录无写权限，或文件被编辑器、杀软、OneDrive 占用。检查权限并关闭占用进程后重试 |
+| 创建失败，提示「拒绝访问」 | `mklink /J` 不需要管理员特权；通常是 `skills` 目录无写权限，或文件被编辑器、杀软占用。检查权限并关闭占用进程后重试 |
 | 创建失败，提示非 NTFS 或跨卷异常 | 目标盘为网络盘或 FAT32/exFAT，改用本地 NTFS 卷 |
-| 链接正常但技能未生效 / 读不到 `SKILL.md` | 重启会话或等待技能扫描刷新；确认 `SKILL.md` 可读、frontmatter `name` 与目录名一致；若因 OneDrive 按需下载为云端占位，设为「始终保留在此设备上」并等待同步完成 |
+| 链接正常但技能未生效 / 读不到 `SKILL.md` | 重启会话或等待技能扫描刷新；确认 `SKILL.md` 可读、frontmatter `name` 与目录名一致 |
 | 仓库搬迁后残留指向旧路径的失效链接 | 自动清理仅针对当前仓库路径；确认指向旧仓库的残留链接无用后，手工执行 `rmdir <链接路径>` |
-| OneDrive 下 git 操作偶发失败或 `.git` 冲突 | OneDrive 同步与 git 写入争用文件；执行 git 操作前暂停同步，完成后恢复 |
 
 ## 已知边界
 
