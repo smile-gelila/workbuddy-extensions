@@ -1,1 +1,0 @@
-feat(a:b): subject with a colon in scope

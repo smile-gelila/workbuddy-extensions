@@ -1,3 +1,0 @@
-feat(api)!: drop the v1 endpoints
-
-BREAKING CHANGE: all v1 endpoints are retired, migrate to v2.
